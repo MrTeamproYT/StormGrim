@@ -1,0 +1,135 @@
+# \u00BB гЃЇ В» (дєЊй‡Ќ >>)гЃ§гЃ™гЂ‚ANSI гЃЁ UTF-8 гЃЇгЃ“г‚Њг‚’з•°гЃЄг‚‹ж–№жі•гЃ§и§Јй‡€гЃ—гЃѕгЃ™... е ґеђ€гЃ«г‚€гЃЈгЃ¦гЃЇ ? гЃЁиЎЁз¤єгЃ•г‚Њг‚‹гЃ“гЃЁгЃЊгЃ‚г‚ЉгЃѕгЃ™гЂ‚
+prefix: "&bStormGrim &8\u00BB"
+
+alerts-enabled: "%prefix% &fг‚ўгѓ©гѓјгѓ€гЃЊжњ‰еЉ№гЃ«гЃЄг‚ЉгЃѕгЃ—гЃџ"
+alerts-disabled: "%prefix% &fг‚ўгѓ©гѓјгѓ€гЃЊз„ЎеЉ№гЃ«гЃЄг‚ЉгЃѕгЃ—гЃџ"
+verbose-enabled: "%prefix% &fVerbose enabled"
+verbose-disabled: "%prefix% &fVerbose disabled"
+brands-enabled: "%prefix% &fBrands enabled"
+brands-disabled: "%prefix% &fBrands disabled"
+client-brand-format: "%prefix% &f%player% гЃЊ %brand% г‚’дЅїз”ЁгЃ—гЃ¦еЏ‚еЉ гЃ—гЃѕгЃ—гЃџ"
+console-specify-target: "%prefix% &cг‚ігѓіг‚Ѕгѓјгѓ«гЃ§г‚їгѓјг‚Ігѓѓгѓ€г‚’жЊ‡е®љгЃ™г‚‹еї…и¦ЃгЃЊгЃ‚г‚ЉгЃѕгЃ™пјЃ"
+player-not-found: "%prefix% &cгѓ—гѓ¬г‚¤гѓ¤гѓјгЃЇгѓЃг‚§гѓѓг‚ЇгЃ‹г‚‰е…Ќй™¤гЃ•г‚ЊгЃ¦гЃ„г‚‹гЃ‹гЂЃг‚Єгѓ•гѓ©г‚¤гѓігЃ§гЃ™пјЃ"
+player-not-this-server: "%prefix% &cгѓ—гѓ¬г‚¤гѓ¤гѓјгЃЇгЃ“гЃ®г‚µгѓјгѓђгѓјгЃ«гЃ„гЃѕгЃ›г‚“пјЃ"
+sender-not-found: "%prefix% &cе…Ќй™¤зЉ¶ж…‹гЃ®е ґеђ€гЂЃгЃ“гЃ®г‚ігѓћгѓігѓ‰гЃЇдЅїз”ЁгЃ§гЃЌгЃѕгЃ›г‚“пјЃ"
+spectate-return: "\n%prefix% &fд»Ґе‰ЌгЃ®е ґж‰ЂгЃ«ж€»г‚‹гЃ«гЃЇгЃ“гЃ“г‚’г‚ЇгѓЄгѓѓг‚Ї\n"
+cannot-spectate-return: "%prefix% &cи¦іж€¦гЃ—гЃ¦гЃ„г‚‹гѓ—гѓ¬г‚¤гѓ¤гѓјд»Ґе¤–гЃ§гЃЇгЃ“гЃ®ж“ЌдЅњгЃЇгЃ§гЃЌгЃѕгЃ›г‚“"
+cannot-run-on-self: "%prefix% &cи‡Єе€†гЃ«еЇѕгЃ—гЃ¦гЃ“гЃ®г‚ігѓћгѓігѓ‰гЃЇдЅїз”ЁгЃ§гЃЌгЃѕгЃ›г‚“пјЃ"
+upload-log: "%prefix% &fгѓ‡гѓђгѓѓг‚°г‚’г‚ўгѓѓгѓ—гѓ­гѓјгѓ‰гЃ—гЃѕгЃ—гЃџ: %url%"
+upload-log-start: "%prefix% &fгѓ­г‚°г‚’г‚ўгѓѓгѓ—гѓ­гѓјгѓ‰дё­... гЃ—гЃ°г‚‰гЃЏгЃЉеѕ…гЃЎгЃЏгЃ гЃ•гЃ„"
+upload-log-not-found: "%prefix% &cгЃќгЃ®гѓ­г‚°гЃЊи¦‹гЃ¤гЃ‹г‚ЉгЃѕгЃ›г‚“"
+upload-log-upload-failure: "%prefix% &cгѓ­г‚°гЃ®г‚ўгѓѓгѓ—гѓ­гѓјгѓ‰дё­гЃ«е•ЏйЎЊгЃЊз™єз”џгЃ—гЃѕгЃ—гЃџгЂ‚и©ізґ°гЃЇг‚ігѓіг‚Ѕгѓјгѓ«г‚’зўєиЄЌгЃ—гЃ¦гЃЏгЃ гЃ•гЃ„"
+disconnect:
+    timeout: "<lang:disconnect.timeout>"
+    closed: "<lang:disconnect.closed>"
+    error: "<red>An error occurred whilst processing packets. Please contact the administrators."
+    blacklisted-forge: "<red>Your forge version is blacklisted due to inbuilt reach hacks.<newline><gold>Versions affected: 1.18.2-1.19.3<newline><newline><red>Please see https://github.com/MinecraftForge/MinecraftForge/issues/9309."
+run-as-player: "%prefix% &cгЃ“гЃ®г‚ігѓћгѓігѓ‰гЃЇгѓ—гѓ¬г‚¤гѓ¤гѓјгЃ®гЃїгЃЊдЅїз”ЁгЃ§гЃЌгЃѕгЃ™пјЃ"
+run-as-player-or-console: "%prefix% &cгЃ“гЃ®г‚ігѓћгѓігѓ‰гЃЇгѓ—гѓ¬г‚¤гѓ¤гѓјгЃѕгЃџгЃЇг‚ігѓіг‚Ѕгѓјгѓ«гЃ‹г‚‰гЃ®гЃїдЅїз”ЁгЃ§гЃЌгЃѕгЃ™пјЃ"
+webhook-not-enabled: "Discord webhooks are not enabled!"
+webhook-test-message: "test message"
+webhook-test-succeeded: "Discord webhook test succeeded!"
+webhook-test-failed: "Discord webhook test failed!"
+
+# дЅїз”ЁеЏЇиѓЅгЃЄгѓ—гѓ¬гѓјг‚№гѓ›гѓ«гѓЂгѓј:
+# %prefix%
+# %player%
+# %check_name%
+# %description%
+# %experimental%
+# %vl% - йЃ•еЏЌе›ћж•°
+# %verbose% - гѓЃг‚§гѓѓг‚ЇгЃ‹г‚‰гЃ®иїЅеЉ жѓ…е ±пј€е…ЁгЃ¦гЃ®гѓЃг‚§гѓѓг‚ЇгЃЊжѓ…е ±г‚’иїЅеЉ гЃ™г‚‹г‚ЏгЃ‘гЃ§гЃЇгЃ‚г‚ЉгЃѕгЃ›г‚“пј‰
+# %reason% - what the check was uncertain about when it flagged, empty for checks that do not name one
+alerts-reason-format: "\n&8зђ†з”±: &f%reason%"
+alerts-format: "%prefix% &f%player% гЃЊ <hover:show_text:\"&b%check_name%%experimental%\n&8иЄ¬жЋ: &f%description%%reason%\">&b%check_name%%experimental%</hover> &fгЃ«е¤±ж•—гЃ—гЃѕгЃ—гЃџ (x&c%vl%&f) &7%verbose%"
+alerts-format-proxy: "%prefix% &f[&cгѓ—гѓ­г‚­г‚·&f] &f%player% гЃЊ <hover:show_text:\"&b%check_name%%experimental%\n&8иЄ¬жЋ: &f%description%%reason%\">&b%check_name%%experimental%</hover> &fгЃ«е¤±ж•—гЃ—гЃѕгЃ—гЃџ (x&c%vl%&f) &7%verbose%"
+experimental-symbol: "*"
+
+profile:
+    - "&7======================"
+    - "%prefix% &b%player% гЃ®гѓ—гѓ­гѓ•г‚Ўг‚¤гѓ«"
+    - "&bPing: &f%ping%"
+    - "&bгѓђгѓјг‚ёгѓ§гѓі: &f%version%"
+    - "&bг‚Їгѓ©г‚¤г‚ўгѓігѓ€гѓ–гѓ©гѓігѓ‰: &f%brand%"
+    - "&bж°ґе№іж„џеє¦: &f%h_sensitivity%%"
+    - "&bећ‚з›ґж„џеє¦: &f%v_sensitivity%%"
+    - "&bFastMath жњ‰еЉ№: &f%fast_math%"
+    - "&7======================"
+help:
+    - "&7======================"
+    - "/grim alerts &f- &7г‚ўгѓ©гѓјгѓ€г‚’е€‡г‚Љж›їгЃ€гЃѕгЃ™"
+    - "/grim brands &f- &7Toggle brands"
+    - "/grim profile <player> &f- &7гѓ—гѓ¬г‚¤гѓ¤гѓјжѓ…е ±г‚’иЎЁз¤єгЃ—гЃѕгЃ™"
+    - "/grim help &f- &7гЃ“гЃ®гѓгѓ«гѓ—гѓЎгѓѓг‚»гѓјг‚ёг‚’иЎЁз¤єгЃ—гЃѕгЃ™"
+    - "/grim debug <player> &f- &7й–‹з™єиЂ…з”ЁгЃ®дє€жё¬е‡єеЉ›г‚’иЎЁз¤єгЃ—гЃѕгЃ™"
+    - "/grim perf &f- &7й–‹з™єиЂ…з”ЁгЃ®гѓ‘гѓ•г‚©гѓјгѓћгѓіг‚№ (ms/дє€жё¬)"
+    - "/grim reload &f- &7иЁ­е®љг‚’гѓЄгѓ­гѓјгѓ‰гЃ—гЃѕгЃ™"
+    - "/grim spectate <player> &f- &7гѓ—гѓ¬г‚¤гѓ¤гѓјг‚’и¦іж€¦гЃ—гЃѕгЃ™"
+    - "/grim verbose &f- &7е…ЁгЃ¦гЃ®гѓ•гѓ©г‚°г‚’гѓђгѓѓгѓ•г‚ЎгЃЄгЃ—гЃ§иЎЁз¤єгЃ—гЃѕгЃ™"
+    - "/grim log [0-255] &f- &7дє€жё¬гѓ•гѓ©г‚°гЃ®гѓ‡гѓђгѓѓг‚°гѓ­г‚°г‚’г‚ўгѓѓгѓ—гѓ­гѓјгѓ‰гЃ—гЃѕгЃ™"
+    - "/grim history <player> &f- &7г‚»гѓѓг‚·гѓ§гѓідёЂи¦§пј€ж–°гЃ—гЃ„й †пј‰"
+    - "/grim history <player> page <N> &f- &7г‚»гѓѓг‚·гѓ§гѓідёЂи¦§гЃ® N гѓљгѓјг‚ёз›®гЃёз§»е‹•"
+    - "/grim history <player> session <N|latest> [-d] [-v] &f- &7г‚»гѓѓг‚·гѓ§гѓіи©ізґ°пј€ж–°гЃ—гЃ„йЃ•еЏЌй †пј‰"
+    - "/grim history <player> session <N|latest> page <N> [-d] [-v] &f- &7г‚»гѓѓг‚·гѓ§гѓіи©ізґ°гЃ®йЃ•еЏЌ N гѓљгѓјг‚ёз›®"
+    - "&7======================"
+
+# === /grim history ===
+# г‚»гѓѓг‚·гѓ§гѓіеЌдЅЌгЃ®е±Ґж­ґ UI гЃ§гЃ™гЂ‚дё‹иЁгЃ™гЃ№гЃ¦гЃ®иЎЊгЃЇиЁ­е®љеЏЇиѓЅгЃЄ MiniMessage
+# гѓ†гѓігѓ—гѓ¬гѓјгѓ€гЃ§гЃ™гЂ‚ж—ўе®љгЃ®гѓ›гѓђгѓјгЃЇг‚¤гѓігѓ©г‚¤гѓігЃ® <hover:show_text:'...'> г‚їг‚°гЃЁ
+# дё‹иЁгЃ®гѓ›гѓђгѓјж–­з‰‡г‚­гѓјгЃ«гЃ‚г‚ЉгЃѕгЃ™гЂ‚г‚¤гѓігѓ©г‚¤гѓігѓ›гѓђгѓјг‚’ж¶€гЃ™гЃЁгѓ¬гѓігѓЂгѓ©гѓјгЃ®
+# гѓ•г‚©гѓјгѓ«гѓђгѓѓг‚ЇгЃЊдЅїг‚Џг‚ЊгЃѕгЃ™гЂ‚
+
+grim-history-load-failure: "%prefix% &cе±Ґж­ґг‚µгѓ–г‚·г‚№гѓ†гѓ гЃ®иЄ­гЃїиѕјгЃїгЃ«е¤±ж•—гЃ—гЃѕгЃ—гЃџпјЃг‚µгѓјгѓђгѓјг‚ігѓіг‚Ѕгѓјгѓ«гЃ§г‚Ёгѓ©гѓјг‚’зўєиЄЌгЃ—гЃ¦гЃЏгЃ гЃ•гЃ„гЂ‚"
+grim-history-disabled: "%prefix% &cе±Ґж­ґг‚µгѓ–г‚·г‚№гѓ†гѓ гЃЇз„ЎеЉ№гЃ§гЃ™пјЃ"
+grim-history-failed: "%prefix% &cе±Ґж­ґгЃ®иЄ­гЃїиѕјгЃїгЃ«е¤±ж•—гЃ—гЃѕгЃ—гЃџпјљ&7%error%"
+grim-history-unknown-player: "%prefix% &cдёЌжЋгЃЄгѓ—гѓ¬г‚¤гѓ¤гѓјпјљ&f%player%"
+grim-history-no-sessions: "%prefix% &7&f%player% &7гЃ®г‚»гѓѓг‚·гѓ§гѓіе±Ґж­ґгЃЇгЃ‚г‚ЉгЃѕгЃ›г‚“гЂ‚"
+grim-history-session-not-found: "%prefix% &c&f%player% &cгЃ®з¬¬ &f%ordinal% &cе›ћг‚»гѓѓг‚·гѓ§гѓігЃЊи¦‹гЃ¤гЃ‹г‚ЉгЃѕгЃ›г‚“гЂ‚"
+
+# г‚»гѓѓг‚·гѓ§гѓідёЂи¦§ вЂ” жњ‰еЉ№гЃЄгѓ—гѓ¬гѓјг‚№гѓ›гѓ«гѓЂ: %prefix% %player% %page% %max_pages%
+grim-history-header: "%prefix% &b&f%player% &bгЃ®г‚»гѓѓг‚·гѓ§гѓіе±Ґж­ґ &8[&f%page%&7/&f%max_pages%&8]"
+# г‚»гѓѓг‚·гѓ§гѓіж¦‚и¦ЃиЎЊ вЂ” жњ‰еЉ№гЃЄгѓ—гѓ¬гѓјг‚№гѓ›гѓ«гѓЂ:
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %crashed_marker% %session_uuid% %detail_command%
+# г‚µгѓјгѓђгѓјг‚Їгѓ©гѓѓг‚·гѓҐгѓ»kill -9гѓ»UserDisconnectEvent г‚’з™єзЃ«гЃ—гЃЄгЃ„гѓЃгѓЈгѓЌгѓ« RST гЃЄгЃ©гЂЃ
+# жЋҐз¶љгЃЊж­Јеёёзµ‚дє†гЃ›гЃљгЃ«е¤±г‚Џг‚ЊгЃџг‚»гѓѓг‚·гѓ§гѓігЃ§гЃЇ %crashed_marker% гЃЊ
+# grim-history-crashed-marker гЃ«е±•й–‹гЃ•г‚ЊгЃѕгЃ™гЂ‚з¶™з¶љдё­пјЏж­Јеёёзµ‚дє†гЃ—гЃџг‚»гѓѓг‚·гѓ§гѓігЃ§гЃЇ
+# з©єж–‡е­—е€—гЃ«гЃЄг‚ЉгЃѕгЃ™гЂ‚
+grim-history-session: "<hover:show_text:'&bг‚»гѓѓг‚·гѓ§гѓі &7%session_uuid%<newline>&7г‚ЇгѓЄгѓѓг‚ЇгЃ™г‚‹гЃ‹ &e%detail_command% &7г‚’е®џиЎЊ<newline>&7гЃ—гЃ¦г‚»гѓѓг‚·гѓ§гѓіи©ізґ°г‚’иЎЁз¤єгЃ—гЃѕгЃ™гЂ‚'>%prefix% &8[&b%grim_version%&8] &8[&b%server_name%&8] &8[&b%client_version%&8] &bз¬¬ &f%ordinal% &bе›ћг‚»гѓѓг‚·гѓ§гѓігЂЃж™‚й–“ &f%duration%&bгЂЃйЃ•еЏЌ &c%violations%&b д»¶ &8[&c%unique_checks%&8]%crashed_marker% &8(&7%timeago% е‰Ќ&8)</hover>"
+
+# closed_at == last_activity гЃ®г‚»гѓѓг‚·гѓ§гѓіпј€гЃ¤гЃѕг‚Љж¬Ўе›ћиµ·е‹•ж™‚гЃ®г‚Їгѓ©гѓѓг‚·гѓҐжЋѓеј•гЃ§
+# г‚№г‚їгѓігѓ—гЃ•г‚ЊгЂЃе€‡ж–­гѓ‘г‚№г‚’йЂљгЃЈгЃ¦гЃ„гЃЄгЃ„иЎЊпј‰гЃ«еЇѕгЃ—гЃ¦ %crashed_marker% гЃ«
+# е·®гЃ—иѕјгЃѕг‚Њг‚‹г‚¤гѓігѓ©г‚¤гѓігѓћгѓјг‚«гѓјгЃ§гЃ™гЂ‚е…€й ­гЃ«г‚№гѓљгѓјг‚№г‚’еђ«г‚Ѓг‚‹гЃ“гЃЁгЃ§гЂЃ
+# иЎЁз¤єж™‚гЃЇи‡Єз„¶гЃ«иЄ­г‚ЃгЂЃз©єгЃ®гЃЁгЃЌгЃЇгЃЌг‚ЊгЃ„гЃ«ж¶€гЃ€гЃѕгЃ™гЂ‚
+grim-history-crashed-marker: " &8(&cг‚Їгѓ©гѓѓг‚·гѓҐ&8)"
+
+# г‚»гѓѓг‚·гѓ§гѓіи©ізґ° вЂ” жњ‰еЉ№гЃЄгѓ—гѓ¬гѓјг‚№гѓ›гѓ«гѓЂ:
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %bucket_size%
+grim-history-detail-header: "%prefix% &b&f%player% &bгЃ®з¬¬ &f%ordinal% &bе›ћг‚»гѓѓг‚·гѓ§гѓігЃ®и©ізґ°пјљ"
+grim-history-detail-meta1: "%prefix% &bStormGrim: &f%grim_version%&b, г‚µгѓјгѓђгѓј: &f%server_name%&b, ж™‚й–“: &f%duration%&b, ж—Ґж™‚: &7%timeago% е‰Ќ"
+grim-history-detail-meta2: "%prefix% &bг‚Їгѓ©г‚¤г‚ўгѓігѓ€: &f%client_version%&b, гѓ–гѓ©гѓігѓ‰: &f%client_brand%"
+grim-history-detail-violations-header: "%prefix% &bйЃ•еЏЌ: &8(еђ€иЁ€ %violations% д»¶гЂЃгѓ¦гѓ‹гѓјг‚Ї %unique_checks% д»¶)"
+grim-history-detail-empty: "%prefix% &7- (гЃЄгЃ—)"
+# г‚°гѓ«гѓјгѓ—еЊ–гЃ•г‚ЊгЃџиЎЊпј€гѓ‡гѓ•г‚©гѓ«гѓ€пј‰ вЂ” жњ‰еЉ№гЃЄгѓ—гѓ¬гѓјг‚№гѓ›гѓ«гѓЂ: %prefix% %offset% %checks_list%
+#   %bucket_start% %bucket_end% %bucket_hover_entries%
+#   %checks_list% гЃЇ grim-history-check-count гЃ®й …з›®г‚’ ", " гЃ§йЂЈзµђгЃ—гЃџг‚‚гЃ®гЃ§гЃ™
+grim-history-detail-group: "<hover:show_text:'&b%bucket_start%вЂ“%bucket_end% гЃ®йЃ•еЏЌ:%bucket_hover_entries%'>%prefix% &7- %checks_list% &8(&b%offset%&8)</hover>"
+grim-history-detail-group-hover: "&b%bucket_start%вЂ“%bucket_end% гЃ®йЃ•еЏЌ:%bucket_hover_entries%"
+grim-history-detail-group-hover-entry: "<newline>&8  %offset% &b%check%%description%%verbose%"
+grim-history-hover-description: " вЂ” &f%description%"
+grim-history-detail-group-hover-verbose: " вЂ” &7%verbose%"
+# еЌдёЂгЃ®з”џйЃ•еЏЌиЎЊпј€--detailedпј‰ вЂ” жњ‰еЉ№гЃЄгѓ—гѓ¬гѓјг‚№гѓ›гѓ«гѓЂ:
+#   %prefix% %offset% %check% %description% %vl% %verbose%
+grim-history-detail-entry: "%prefix% &7- &f%check% &8(&b%offset%&8)&7 %verbose%"
+grim-history-detail-entry-hover: "&b%check%%description%<newline>&8@ %offset% вЂ” vl %vl%%verbose%"
+grim-history-detail-entry-hover-verbose: "<newline>&7%verbose%"
+# %checks_list% гЃ®еђ„гѓЃг‚§гѓѓг‚Їй …з›®гЃ®е†…йѓЁж›ёејЏ вЂ” жњ‰еЉ№гЃЄгѓ—гѓ¬гѓјг‚№гѓ›гѓ«гѓЂ: %check_name% %count%
+grim-history-check-count: "&f%check_name%&7 x&c%count%"
+
+# г‚№г‚­гѓјгѓћз”Ёгѓћгѓјг‚«гѓј вЂ” config.yml гЃ®гѓгѓѓгѓЂгѓјг‚ігѓЎгѓігѓ€г‚’еЏ‚з…§гЂ‚
+config-flavor: V2
+config-version: 3
+

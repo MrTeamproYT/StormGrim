@@ -1,0 +1,323 @@
+package ac.grim.grimac.checks;
+
+import ac.grim.grimac.GrimAPI;
+import ac.grim.grimac.api.AbstractCheck;
+import ac.grim.grimac.api.config.ConfigManager;
+import ac.grim.grimac.api.event.events.FlagEvent;
+import ac.grim.grimac.api.storage.verbose.Verbose;
+import ac.grim.grimac.api.storage.verbose.VerboseBuf;
+import ac.grim.grimac.api.storage.verbose.VerboseRenderContext;
+import ac.grim.grimac.internal.storage.verbose.VerboseRegistry;
+import ac.grim.grimac.manager.config.ChecksConfigView;
+import ac.grim.grimac.player.GrimPlayer;
+import lombok.Getter;
+import lombok.Setter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
+
+// Class from https://github.com/Tecnio/AntiCheatBase/blob/master/src/main/java/me/tecnio/anticheat/check/Check.java
+@Getter
+public class Check extends GrimProcessor implements AbstractCheck {
+
+    public String getAlertReason() {
+        return "";
+    }
+    private static final FlagEvent.Channel FLAG_CHANNEL = GrimAPI.INSTANCE.getEventBus().get(FlagEvent.class);
+    private static final ThreadLocal<VerboseBuf> VERBOSE = ThreadLocal.withInitial(VerboseBuf::new);
+
+    // violations
+    public volatile double violations;
+    private volatile long lastViolationTime;
+    private final VerboseBuf verbose = VERBOSE.get();
+
+    // check data
+    private final @NotNull String checkName;
+    private final @NotNull String configName;
+    private final @NotNull String alternativeName;
+    private final @NotNull String stableKey;
+    private final boolean experimental;
+    private final @NotNull String defaultDescription;
+    private final double defaultDecay;
+    private final double defaultSetbackVL;
+
+    private boolean experimentalOverride;
+    // checks.yml kill-switch (checks.<configName>.enabled, default true). Fully gates flag() + shouldModifyPackets().
+    private boolean configEnabled = true;
+
+    // configurable
+    private @NotNull String displayName;
+    private @NotNull String description;
+    private double decay;
+    private double setbackVL;
+    @Setter private boolean isEnabled;
+
+    // permissions
+    private boolean exemptPermission;
+    private boolean noSetbackPermission;
+    private boolean noModifyPacketPermission;
+
+    public Check(final @NotNull GrimPlayer player) {
+        super(player, false);
+
+        final CheckData checkData = this.getClass().getAnnotation(CheckData.class);
+        if (checkData == null) {
+            throw new IllegalStateException("Check class must have @CheckData annotation. Consider using GrimProcessor instead.");
+        }
+
+        this.checkName = checkData.name();
+        this.configName = checkData.configName().equals("DEFAULT")
+                ? this.checkName
+                : checkData.configName();
+        this.defaultDecay = checkData.decay();
+        this.defaultSetbackVL = checkData.setback();
+        this.alternativeName = checkData.alternativeName();
+        this.experimental = checkData.experimental();
+        this.description = this.defaultDescription = checkData.description();
+        this.stableKey = checkData.stableKey();
+        this.displayName = this.checkName;
+
+        reload();
+    }
+
+    public boolean shouldModifyPackets() {
+        return configEnabled
+                && isEnabled
+                && !player.disableGrim
+                && !player.noModifyPacketPermission
+                && !noModifyPacketPermission
+                && !exemptPermission;
+    }
+
+    /**
+     * Evaluated once when CheckManager builds the dispatch arrays.
+     * Implementations must only depend on immutable connection properties.
+     */
+    public boolean isApplicable() {
+        return true;
+    }
+
+    public final void updatePermissions() {
+        final String id = getConfigName().toLowerCase();
+        exemptPermission = player.hasPermission("grim.exempt." + id);
+        noSetbackPermission = player.hasPermission("grim.nosetback." + id);
+        noModifyPacketPermission = player.hasPermission("grim.nomodifypacket." + id);
+    }
+
+    public final boolean flag() {
+        return flag("");
+    }
+
+    public final boolean flag(String verbose) {
+        Supplier<String> alertText = constant(verbose);
+        if (recordFlag(alertText)) {
+            alert(alertText);
+            return true;
+        }
+        return false;
+    }
+
+    public final boolean flag(@NotNull Verbose.Writer verbose) {
+        BinaryVerbose binary = lazyVerbose(verbose);
+        if (recordFlag(binary)) {
+            alert(binary.rendered());
+            return true;
+        }
+        return false;
+    }
+
+    public final boolean flag(@NotNull Verbose.Writer verbose, @NotNull Supplier<String> alertText) {
+        BinaryVerbose binary = lazyVerbose(verbose);
+        if (recordFlag(binary)) {
+            alert(memoize(Objects.requireNonNull(alertText, "alertText")));
+            return true;
+        }
+        return false;
+    }
+
+    // Upstream folded alerting into flag(); keep the fork's names as aliases so call sites stay put.
+    public final boolean flagAndAlert() {
+        return flag("");
+    }
+
+    public final boolean flagAndAlert(String verbose) {
+        return flag(verbose);
+    }
+
+    public final boolean flagAndAlert(@NotNull Verbose.Writer verbose) {
+        return flag(verbose);
+    }
+
+    public final boolean flagAndAlertWithSetback() {
+        return flagWithSetback("");
+    }
+
+    private boolean recordFlag(@NotNull Supplier<String> verbose) {
+        if (!configEnabled || player.disableGrim || (experimental && !player.isExperimentalChecks() && !experimentalOverride) || exemptPermission)
+            return false; // Avoid calling event if disabled
+
+        if (FLAG_CHANNEL.fire(player, this, verbose)) return false;
+
+        player.punishmentManager.handleViolation(this);
+        lastViolationTime = System.currentTimeMillis();
+        player.onFlag(this);
+        violations++;
+        String verboseWithoutGl = verbose.get().replaceAll(" /gl .*", "");
+        GrimAPI.INSTANCE.getDataStoreLifecycle().liveWriteHooks()
+                .recordFlagFromCheck(player, this, violations, verboseWithoutGl);
+        return true;
+    }
+
+    private boolean recordFlag(@NotNull BinaryVerbose verbose) {
+        if (!configEnabled || player.disableGrim || (experimental && !player.isExperimentalChecks() && !experimentalOverride) || exemptPermission)
+            return false; // Avoid calling event if disabled
+
+        Supplier<String> rendered = verbose.rendered();
+        byte[] verboseData = verbose.data();
+
+        if (FLAG_CHANNEL.fire(player, this, rendered)) return false;
+
+        player.punishmentManager.handleViolation(this);
+        lastViolationTime = System.currentTimeMillis();
+        player.onFlag(this);
+        violations++;
+        GrimAPI.INSTANCE.getDataStoreLifecycle().liveWriteHooks()
+                .recordFlagDataFromCheck(player, this, violations, verboseData);
+        return true;
+    }
+
+    private @NotNull BinaryVerbose lazyVerbose(@NotNull Verbose.Writer writer) {
+        Objects.requireNonNull(writer, "writer");
+        byte[] verboseData = writer.end().toByteArray();
+        Verbose template = writer.verbose();
+        Supplier<String> rendered = memoize(() -> template.render(verboseData, new VerboseRenderContext(
+                player.getClientVersion().getProtocolVersion(),
+                GrimAPI.INSTANCE.getPlatformServer().getPlatformImplementationString())));
+        return new BinaryVerbose(verboseData, rendered);
+    }
+
+    public final void registerVerboseTemplates(@Nullable VerboseRegistry registry) {
+        if (registry == null || stableKey.isEmpty()) return;
+        String pluginVersion = GrimAPI.INSTANCE.getExternalAPI().getGrimVersion();
+        for (Verbose template : Verbose.declaredBy(getClass(), Check.class)) {
+            registry.registerTemplate(stableKey, checkName, description, pluginVersion, template);
+        }
+    }
+
+    protected final @NotNull VerboseBuf verbose() {
+        return verbose;
+    }
+
+    public final boolean flagWithSetback() {
+        return flagWithSetback("");
+    }
+
+    public final boolean flagWithSetback(String verbose) {
+        if (flag(verbose)) {
+            setbackIfAboveSetbackVL();
+            return true;
+        }
+        return false;
+    }
+
+    public final boolean flagWithSetback(@NotNull Verbose.Writer verbose) {
+        if (flag(verbose)) {
+            setbackIfAboveSetbackVL();
+            return true;
+        }
+        return false;
+    }
+
+    public final boolean flagWithSetback(@NotNull Verbose.Writer verbose, @NotNull Supplier<String> alertText) {
+        if (flag(verbose, alertText)) {
+            setbackIfAboveSetbackVL();
+            return true;
+        }
+        return false;
+    }
+
+    public final void reward() {
+        violations = Math.max(0, violations - decay);
+    }
+
+    @Override
+    public final void reload(@NotNull ConfigManager configuration) {
+        if (configName != null) {
+            // checks.yml owns the new keys; bare keys (config.yml) stay readable as legacy fallback.
+            final String scoped = "checks." + configName + ".";
+            configEnabled = configuration.getBooleanElse(scoped + "enabled", configuration.getBooleanElse(configName + ".enabled", true));
+            decay = configuration.getDoubleElse(scoped + "decay", configuration.getDoubleElse(configName + ".decay", defaultDecay));
+            setbackVL = configuration.getDoubleElse(scoped + "setbackvl", configuration.getDoubleElse(configName + ".setbackvl", defaultSetbackVL));
+            displayName = configuration.getStringElse(scoped + "displayname", configuration.getStringElse(configName + ".displayname", checkName));
+            description = configuration.getStringElse(scoped + "description", configuration.getStringElse(configName + ".description", defaultDescription));
+
+            if (experimental) {
+                List<String> enabledList = configuration.getStringListElse("enabled-experimental-checks", new ArrayList<>());
+                experimentalOverride = enabledList.stream()
+                        .anyMatch(s -> s.equalsIgnoreCase(checkName) || s.equalsIgnoreCase(configName));
+            }
+
+            if (setbackVL == -1) setbackVL = Double.MAX_VALUE;
+        }
+        onReload(new ChecksConfigView(configuration));
+    }
+
+    public boolean alert(String verbose) {
+        return alert(constant(verbose));
+    }
+
+    public boolean alert(@NotNull Supplier<String> verbose) {
+        return player.punishmentManager.handleAlert(player, memoize(Objects.requireNonNull(verbose, "verbose")), this);
+    }
+
+    public boolean setbackIfAboveSetbackVL() {
+        if (shouldSetback()) {
+            return player.getSetbackTeleportUtil().executeViolationSetback();
+        }
+        return false;
+    }
+
+    public boolean shouldSetback() {
+        return !noSetbackPermission && violations > setbackVL;
+    }
+
+    public boolean executeViolationSetback() {
+        return !noSetbackPermission && player.getSetbackTeleportUtil().executeViolationSetback();
+    }
+
+    public String formatOffset(double offset) {
+        return offset > 0.001 ? String.format("%.5f", offset) : String.format("%.2E", offset);
+    }
+
+    private static @NotNull Supplier<String> constant(String verbose) {
+        String value = verbose == null ? "" : verbose;
+        return () -> value;
+    }
+
+    private static @NotNull Supplier<String> memoize(@NotNull Supplier<String> supplier) {
+        return new Supplier<>() {
+            private String value;
+            private boolean computed;
+
+            @Override
+            public synchronized String get() {
+                if (!computed) {
+                    try {
+                        value = supplier.get();
+                        if (value == null) value = "";
+                    } catch (RuntimeException ignored) {
+                        value = "";
+                    }
+                    computed = true;
+                }
+                return value;
+            }
+        };
+    }
+
+    private record BinaryVerbose(byte @NotNull [] data, @NotNull Supplier<String> rendered) {}
+}

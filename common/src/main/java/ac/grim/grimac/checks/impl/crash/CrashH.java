@@ -1,0 +1,63 @@
+package ac.grim.grimac.checks.impl.crash;
+
+import ac.grim.grimac.api.storage.verbose.Verbose;
+import ac.grim.grimac.checks.Check;
+import ac.grim.grimac.checks.CheckData;
+import ac.grim.grimac.checks.type.PacketReceiveListener;
+import ac.grim.grimac.player.GrimPlayer;
+import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientTabComplete;
+
+@CheckData(name = "CrashH", stableKey = "grim.crash.invalid_tab_complete", description = "Sent a tab complete request with invalid or excessive length")
+public class CrashH extends Check implements PacketReceiveListener {
+    private static final Verbose V = Verbose.of("[(length)|(invalid)] length={sint}");
+    private static final int MAX_TAB_COMPLETES_PER_WINDOW = 20;
+    private static final long TAB_COMPLETE_WINDOW_NANOS = 50_000_000L;
+    private long tabWindowStart;
+    private int tabCompletesInWindow; // netty-thread only
+
+    public CrashH(GrimPlayer player) {
+        super(player);
+    }
+
+    @Override
+    public void onPacketReceive(PacketReceiveEvent event) {
+        if (event.getPacketType() == PacketType.Play.Client.TAB_COMPLETE) {
+            WrapperPlayClientTabComplete wrapper = new WrapperPlayClientTabComplete(event);
+            String text = wrapper.getText();
+            final int length = text == null ? 0 : text.length();
+
+            long now = System.nanoTime();
+            if (now - tabWindowStart > TAB_COMPLETE_WINDOW_NANOS) {
+                tabWindowStart = now;
+                tabCompletesInWindow = 0;
+            }
+
+            // Flood guard: tab completion is expensive on the server/main thread.
+            if (++tabCompletesInWindow > MAX_TAB_COMPLETES_PER_WINDOW) {
+                event.setCancelled(true);
+                player.onPacketCancel();
+                if (tabCompletesInWindow == MAX_TAB_COMPLETES_PER_WINDOW + 1) {
+                    flagAndAlert(V.write(verbose()).bool(true).sint(length));
+                }
+                return;
+            }
+
+            // general length limit
+            if (length > (!player.canUseGameMasterBlocks() ? 256 : 32500)) {
+                event.setCancelled(true);
+                player.onPacketCancel();
+                flagAndAlert(V.write(verbose()).bool(true).sint(length));
+                return;
+            }
+            // paper's patch
+            final int index;
+            if (length > 64 && ((index = text.indexOf(' ')) == -1 || index >= 64)) {
+                event.setCancelled(true);
+                player.onPacketCancel();
+                flagAndAlert(V.write(verbose()).bool(false).sint(length));
+            }
+        }
+    }
+}

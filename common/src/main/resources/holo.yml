@@ -1,0 +1,8 @@
+enabled: true
+update-ticks: 1
+height-offset: 2.35
+windows-ms: 600000
+recent-flag-ms: 5000
+orange-flags: 3
+red-flags: 8
+show-prefix: "AVG "

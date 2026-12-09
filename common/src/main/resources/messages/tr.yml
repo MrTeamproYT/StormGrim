@@ -1,0 +1,138 @@
+# \u00BB eЕџittir В» (Г§ift >>), ANSI ve UTF-8 bunu farklД± yorumlar. bu nedenle ? bile gГ¶rebilirsiniz
+prefix: "&bStormGrim &8\u00BB"
+
+alerts-enabled: "%prefix% &fUyarД±lar aktif edildi."
+alerts-disabled: "%prefix% &fUyarД±lar deaktif edildi."
+verbose-enabled: "%prefix% &fVerbose enabled"
+verbose-disabled: "%prefix% &fVerbose disabled"
+brands-enabled: "%prefix% &fBrands enabled"
+brands-disabled: "%prefix% &fBrands disabled"
+client-brand-format: "%prefix% &f%player% adlД± oyuncu %brand% kullanarak giriЕџ yaptД±."
+console-specify-target: "%prefix% &cKonsol olarak bir hedef belirtmelisiniz!"
+reloading: "%prefix% &7Reloading config..."
+reloaded: "%prefix% &fConfig has been reloaded."
+reload-failed: "%prefix% &cFailed to reload config."
+player-not-found: "%prefix% &cOyuncu bulunamadД± veya aktif deДџil!"
+player-not-this-server: "%prefix% &cBu oyuncu sunucuda deДџil!"
+sender-not-found: "%prefix% &cMuafsanД±z bu komutu kullanamazsД±nД±z!"
+spectate-return: "<click:run_command:/grim stopspectating><hover:show_text:\"/grim stopspectating\">\n%prefix% &fBir Г¶nceki konuma dГ¶nmek iГ§in buraya tД±klayД±n.\n</hover></click>"
+cannot-spectate-return: "%prefix% &cBunu yalnД±zca bir oyuncuyu izledikten sonra yapabilirsiniz."
+cannot-run-on-self: "%prefix% &cBu komutu kendi Гјzerinizde kullanamazsД±nД±z!"
+upload-log: "%prefix% &fDebug Еџu adrese yГјklendi: %url%"
+upload-log-start: "%prefix% &fLog yГјkleniyor... lГјtfen bekleyin."
+upload-log-not-found: "%prefix% &cLog bulunamadД±."
+upload-log-upload-failure: "%prefix% &cLog yГјklenirken bir problem oluЕџtu, lГјtfen konsolu kontrol edin."
+disconnect:
+    timeout: "<lang:disconnect.timeout>"
+    closed: "<lang:disconnect.closed>"
+    error: "<red>An error occurred whilst processing packets. Please contact the administrators."
+    blacklisted-forge: "<red>Your forge version is blacklisted due to inbuilt reach hacks.<newline><gold>Versions affected: 1.18.2-1.19.3<newline><newline><red>Please see https://github.com/MinecraftForge/MinecraftForge/issues/9309."
+run-as-player: "%prefix% &cBu komut yalnД±zca oyuncular tarafД±ndan kullanД±labilir!"
+run-as-player-or-console: "%prefix% &cBu komut yalnД±zca oyuncular veya konsol tarafД±ndan kullanД±labilir!"
+webhook-not-enabled: "Discord webhooks are not enabled!"
+webhook-test-message: "test message"
+webhook-test-succeeded: "Discord webhook test succeeded!"
+webhook-test-failed: "Discord webhook test failed!"
+
+# GeГ§erli placeholderlar:
+# %prefix%
+# %player%
+# %check_name%
+# %description%
+# %experimental%
+# %vl% - ihlal uyarД±larД±
+# %verbose% - detaylД± olarak verilen tГјm uyarД±lar, checkler tГјm bilgileri vermez
+# %reason% - what the check was uncertain about when it flagged, empty for checks that do not name one
+alerts-reason-format: "\n&8Sebep: &f%reason%"
+alerts-format: "%prefix% &b%player% &fadlД± oyuncuda &f(x&c%vl%&f) &fadet <hover:show_text:\"&b%check_name%%experimental%\n&8AГ§Д±klama: &f%description%%reason%\">&b%check_name%%experimental%</hover> &ftespit edildi: &7%verbose%"
+alerts-format-proxy: "%prefix% &f[&cproxy&f] &b%player% &fadlД± oyuncuda &f(x&c%vl%&f) &fadet <hover:show_text:\"&b%check_name%%experimental%\n&8AГ§Д±klama: &f%description%%reason%\">&b%check_name%%experimental%</hover> &ftespit edildi: &7%verbose%"
+experimental-symbol: "*"
+
+profile:
+    - "&7======================"
+    - "%prefix% &f%player% &badlД± oyuncunun profili:"
+    - "&bGecikme: &f%ping%"
+    - "&bVersiyon: &f%version%"
+    - "&bKullanД±lan Client: &f%brand%"
+    - "&bDikey Hassasiyet: &f%h_sensitivity%%"
+    - "&bYatay Hassasiyet: &f%v_sensitivity%%"
+    - "&bFastMath AyarД±: &f%fast_math%"
+    - "&7======================"
+help:
+    - "&7======================"
+    - "/grim alerts &f- &7UyarД±larД± aktif/deaktif eder"
+    - "/grim brands &f- &7Toggle brands"
+    - "/grim profile (oyuncu) &f- &7Oyuncu profilini gГ¶sterir"
+    - "/grim help &f- &7Bu yardД±m mesajД±nД± gГ¶sterir"
+    - "/grim debug <player> &f- &7GeliЕџtirici Debug'Д±nД± verir"
+    - "/grim perf &f- &7GeliЕџtirici PerformansД±nД± verir"
+    - "/grim reload &f- &7Configi yeniden yГјkler"
+    - "/grim spectate (oyuncu) &f- &7Bir oyuncuyu izlemenizi saДџlar"
+    - "/grim verbose &f- &7ArabelleДџe almadan tГјm uyarД±larД± gГ¶rmenizi saДџlar"
+    - "/grim log (0-255) &f- &7UyarД±lar iГ§in bir debug logu Г§Д±ktД±sД± verir"
+    - "/grim history <player> &f- &7Oturum listesi (en yenisi baЕџta)"
+    - "/grim history <player> page <N> &f- &7Oturum listesinin N. sayfasД±na atla"
+    - "/grim history <player> session <N|latest> [-d] [-v] &f- &7Oturum detayД± (en yeni ihlaller baЕџta)"
+    - "/grim history <player> session <N|latest> page <N> [-d] [-v] &f- &7Oturum detayД±, ihlal sayfasД± N"
+    - "&7======================"
+
+# === /grim history ===
+# Oturum tabanlД± geГ§miЕџ arayГјzГј. AЕџaДџД±daki tГјm satД±rlar yapД±landД±rД±labilir
+# MiniMessage ЕџablonlarД±dД±r. VarsayД±lan hover'lar inline
+# <hover:show_text:'...'> taglerinde ve aЕџaДџД±daki hover parГ§asД± anahtarlarД±nda
+# bulunur; renderer fallback'ini kullanmak iГ§in inline hover'Д± kaldД±r.
+
+grim-history-load-failure: "%prefix% &cGeГ§miЕџ altsistemi yГјklenemedi! Hatalar iГ§in sunucu konsolunu kontrol edin."
+grim-history-disabled: "%prefix% &cGeГ§miЕџ alt sistemi devre dД±ЕџД±!"
+grim-history-failed: "%prefix% &cGeГ§miЕџ yГјklenemedi: &7%error%"
+grim-history-unknown-player: "%prefix% &cBilinmeyen oyuncu: &f%player%"
+grim-history-no-sessions: "%prefix% &7&f%player% &7iГ§in oturum geГ§miЕџi yok."
+grim-history-session-not-found: "%prefix% &c&f%player% &ciГ§in &f%ordinal% &cnumaralД± oturum bulunamadД±."
+
+# Oturum listesi вЂ” geГ§erli placeholder'lar: %prefix% %player% %page% %max_pages%
+grim-history-header: "%prefix% &b&f%player% &biГ§in oturum geГ§miЕџi &8[&f%page%&7/&f%max_pages%&8]"
+# Tek oturum Г¶zeti satД±rД± вЂ” geГ§erli placeholder'lar:
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %crashed_marker% %session_uuid% %detail_command%
+# BaДџlantД±sД± dГјzgГјn kapanmadan kopan oturumlar (sunucu Г§Г¶kmesi, kill -9,
+# UserDisconnectEvent tetiklemeyen channel RST gibi) iГ§in %crashed_marker%
+# grim-history-crashed-marker olarak geniЕџler. Devam eden veya dГјzgГјn
+# kapatД±lmД±Еџ oturumlarda boЕџ string olur.
+grim-history-session: "<hover:show_text:'&bOturum &7%session_uuid%<newline>&7TД±kla veya &e%detail_command% &7komutunu Г§alД±ЕџtД±r<newline>&7oturum detaylarД±nД± gГ¶rmek iГ§in.'>%prefix% &8[&b%grim_version%&8] &8[&b%server_name%&8] &8[&b%client_version%&8] &bOturum &f%ordinal%&b, sГјre &f%duration%&b, &c%violations%&b ihlal &8[&c%unique_checks%&8]%crashed_marker% &8(&7%timeago% Г¶nce&8)</hover>"
+
+# closed_at == last_activity olan oturumlar (yani disconnect yolu yerine bir
+# sonraki baЕџlatmanД±n crash-sweep'i tarafД±ndan damgalananlar) iГ§in
+# %crashed_marker%'a yerleЕџtirilen satД±r iГ§i iЕџaret. Var olduДџunda doДџal
+# okunsun, yokken temiz kaybolsun diye baЕџД±nda bir boЕџluk iГ§erir.
+grim-history-crashed-marker: " &8(&cГ§Г¶ktГј&8)"
+
+# Oturum detayД± вЂ” geГ§erli placeholder'lar:
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %bucket_size%
+grim-history-detail-header: "%prefix% &b&f%player% &boyuncusunun &f%ordinal% &bnumaralД± oturum detayД±:"
+grim-history-detail-meta1: "%prefix% &bStormGrim: &f%grim_version%&b, Sunucu: &f%server_name%&b, SГјre: &f%duration%&b, Tarih: &7%timeago% Г¶nce"
+grim-history-detail-meta2: "%prefix% &bД°stemci: &f%client_version%&b, Marka: &f%client_brand%"
+grim-history-detail-violations-header: "%prefix% &bД°hlaller: &8(toplam %violations%, benzersiz %unique_checks%)"
+grim-history-detail-empty: "%prefix% &7- (yok)"
+# GruplanmД±Еџ satД±r (varsayД±lan) вЂ” geГ§erli placeholder'lar: %prefix% %offset% %checks_list%
+#   %bucket_start% %bucket_end% %bucket_hover_entries%
+#   %checks_list%, grim-history-check-count girdileri ", " ile birleЕџtirilerek oluЕџur
+grim-history-detail-group: "<hover:show_text:'&b%bucket_start%вЂ“%bucket_end% aralД±ДџД±ndaki ihlaller:%bucket_hover_entries%'>%prefix% &7- %checks_list% &8(&b%offset%&8)</hover>"
+grim-history-detail-group-hover: "&b%bucket_start%вЂ“%bucket_end% aralД±ДџД±ndaki ihlaller:%bucket_hover_entries%"
+grim-history-detail-group-hover-entry: "<newline>&8  %offset% &b%check%%description%%verbose%"
+grim-history-hover-description: " вЂ” &f%description%"
+grim-history-detail-group-hover-verbose: " вЂ” &7%verbose%"
+# Tek ham ihlal satД±rД± (--detailed) вЂ” geГ§erli placeholder'lar:
+#   %prefix% %offset% %check% %description% %vl% %verbose%
+grim-history-detail-entry: "%prefix% &7- &f%check% &8(&b%offset%&8)&7 %verbose%"
+grim-history-detail-entry-hover: "&b%check%%description%<newline>&8@ %offset% вЂ” vl %vl%%verbose%"
+grim-history-detail-entry-hover-verbose: "<newline>&7%verbose%"
+# %checks_list% iГ§inde her kontrol iГ§in iГ§ biГ§im вЂ” geГ§erli placeholder'lar: %check_name% %count%
+grim-history-check-count: "&f%check_name%&7 x&c%count%"
+
+# Ећema iЕџaretГ§ileri вЂ” bkz. config.yml'deki baЕџlД±k yorumu.
+config-flavor: V2
+config-version: 3
+

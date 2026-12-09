@@ -1,0 +1,325 @@
+# Configuration principale de GrimAC
+# Code source : https://github.com/MWHunter/Grim
+# Copyright 2025 DefineOutside et contributeurs, sous licence GPLv3.
+# Les binaires modifiés, ou les plugins contenant du code grim copié, doivent être privés,
+# ou avec le code source complet disponible pour les acheteurs sans frais supplémentaires.
+
+alerts:
+    # En plus de diffuser des alertes aux joueurs, doivent-elles également être afffichées dans console ?
+    print-to-console: true
+    # Cela contrôle la manière dont les alertes sont partagées entre les serveurs connectés à votre proxy.
+    # Vous devez avoir activé 'bungee-plugin-message-channel' dans la configuration de Velocity si Velocity est utilisé.
+    proxy:
+        # Les alertes doivent-elles être envoyées aux autres serveurs connectés à votre proxy ?
+        send: false
+        # Les alertes reçues des autres serveurs doivent-elles être annoncées sur ce serveur ?
+        receive: false
+
+verbose:
+    print-to-console: false
+
+check-for-updates: true
+
+client-brand:
+    # Cela signifie qu'il n'enverra pas la nature du client aux opérateurs si il correspond aux clients suivants
+    ignored-clients:
+        - "^vanilla$"
+        - "^fabric$"
+        - "^quilt$"
+        - "^lunarclient:v\\d+\\.\\d+\\.\\d+-\\d{4},(?:fabric|forge)$"
+        - "^Feather Fabric$"
+        - "^labymod$"
+    # Grim will blacklist specific Forge versions which include built-in Reach hacks (Forge 1.18.2 to 1.19.3).
+    # Setting this option to false will allow said clients to connect to the server. Disable this at your own risk.
+    disconnect-blacklisted-forge-versions: true
+
+spectators:
+    # Masquer tout les spectateurs ayant la permission grim.spectator, peu importe s'ils sont actuellement en train d'observer.
+    hide-regardless: false
+    # Les spectateurs seront cachés uniquement dans ces mondes, laissez vide pour les afficher dans tous les mondes.
+    allowed-worlds:
+        - ""
+
+# Au bout de combien de temps les joueurs doivent-ils être expulsés en cas de perte de connexion ? Défault = 60 secondes
+max-transaction-time: 60
+
+# Enable this to stop Grim cancelling pongs received from players.
+# This may improve compatibility with other anticheats. It may cause issues with packet limiters.
+# Do not enable this if you are not sure what you are doing.
+disable-pong-cancelling: false
+
+# Le gestionnaire de resynchronisation des blocs par défaut doit-il être désactivé ?
+# Par défaut, Grim lit les blocs du monde serveur et les envoie au client pour corriger la désynchronisation.
+# Si vous utilisez des plugins créant de faux blocs via paquets (qui n'existent pas dans le monde serveur),
+# vous devez régler ceci sur true pour empêcher Grim de les écraser avec de l'air ou des blocs réels.
+# Cela force l'utilisation d'un gestionnaire "NoOp" (Aucune Opération) sauf si un personnalisé est fourni via l'API.
+disable-default-resync-handler: false
+
+# Should the duplicate movement packet be cancelled?
+# Mojang has fixed this issue in 1.21. This was their attempt to fix the "bucket desync". https://bugs.mojang.com/browse/MC-12363
+# This setting only applies to 1.17-1.20.5 clients on 1.8 servers.
+cancel-duplicate-packet: true
+
+# Whether or not to ignore the rotation in duplicate packets
+ignore-duplicate-packet-rotation: true
+
+Simulation:
+    # Predict a glider that stopped sending positions. Without it the check only runs on the client's
+    # 20-tick position reminder, which is a second of free hovering.
+    predict-withheld-glide: true
+    # De combien devons-nous multiplier l'avantage total lorsque le joueur est légitime ?
+    # Voici à quoi ressemble la configuration par défaut (l'axe x = secondes, l'axe y = 1/1000 de bloc) : https://www.desmos.com/calculator/d4ufgxrxer
+    setback-decay-multiplier: 0.999
+    # Quel est l'écart maximal par rapport au mouvement du joueur pour lequel nous devrions créer une violation ?
+    # Mesuré en blocs par rapport au mouvement possible.
+    # Nous prenons en compte Optifine en changeant les tables trigonométriques, mais en réduisant cela à 0.001, cela réduira les signalements de l'anticheat
+    # sur FastMath si cette compensation ne fonctionne pas...
+    threshold: 0.001
+    # Quelle est la distance maximale d'une violation par tick avant que le joueur ne soit immédiatement renvoyé en arrière ?
+    # -1 pour désactiver
+    immediate-setback-threshold: 0.1
+    # Quelle est la distance maximale d'une violation sur tout les ticks avant que l'anti-cheat commence à renvoyer en arrière ?
+    # -1 pour désactiver
+    max-advantage: 1
+    # Après 50 secondes avec la configuration par défaut, le joueur passera de 4 blocs -> 1 bloc d'avantage
+    # Cela vise à empêcher le joueur d'accumuler trop de violations et de ne jamais pouvoir toutes les réinitialiser.
+    # Plafond d'avantage par défaut (l"axe x = secondes, l'axe y = 1/1000 de bloc)) : https://www.desmos.com/calculator/4lovswdarj
+    max-ceiling: 4
+    # Seuil du niveau de violation pour le setback
+    # 1 pour le comportement ancien
+    setback-violation-threshold: 1
+    # Max residual tolerance for firework look interpolation (blocks/tick)
+    # Increase to 0.10 if getting false positives during fast turns with fireworks
+    firework-residual-cap: 0.05
+
+# Flying prediction - validates creative/ability flying speed
+# This was previously disabled in GrimAC, allowing unlimited fly speed
+FlyingPrediction:
+    # Enable flying movement prediction (validates fly speed)
+    enabled: true
+    # Extra tolerance for flying speed (blocks/tick)
+    # Increase if getting false positives with modified clients (Lunar, etc.)
+    # Default 0.05 covers float precision and minor client differences
+    tolerance: 0.05
+
+# Vérifications pour voir si un joueur est entré dans un bloc pendant un mouvement.
+Phase:
+    setbackvl: 1 # Rentrer dans des blocs peut permettre de grimper sur les murs, et cette vérification est relativement stable.
+    decay: 0.005
+
+AirLiquidPlace:
+    cancelvl: 0
+
+FabricatedPlace:
+    cancelvl: 5
+
+FarPlace:
+    cancelvl: 5
+
+PositionPlace:
+    cancelvl: 5
+
+RotationPlace:
+    cancelvl: 5
+
+# Vérification de no-slow basée sur la prédiction.
+# Grim tient compte des problèmes de netcode ici... difficile à tromper même en spamant le clic droit et le bouton de la main secondaire.
+# Bien plus stable que les autres anti-triche, mais veuillez signaler toute fausse détection... J'ai corrigé de nombreux problèmes de netcode ici.
+NoSlow:
+    # Quel est le niveau d'écart considéré comme "triche"
+    # Par défaut, cela est inférieur à d'autres écarts.
+    # Génère des avertissements avec des valeurs comprises entre 0,03 et 0,2 lors de l'utilisation de NoSlow
+    threshold: 0.001
+    # Renvoyer en arrière sur le premier objet pour éliminer tout avantage donné par NoSlow
+    setbackvl: 5
+    # Décroissance lorsque le joueur utilise un objet ET est ralenti par celui-ci.
+    decay: 0.05
+
+Knockback:
+    # De combien devons-nous multiplier l'avantage total lorsque le joueur est légitime ?
+    setback-decay-multiplier: 0.999
+    # Quel est l'écart maximal par rapport au mouvement du joueur pour lequel nous devrions créer une violation ?
+    # Mesuré en blocs par rapport au mouvement possible.
+    threshold: 0.001
+    # Quelle est la distance maximale d'une violation par tick avant que le joueur ne soit immédiatement renvoyé en arrière ?
+    # -1 pour désactiver
+    immediate-setback-threshold: 0.1
+    # Quelle est la distance maximale d'une violation sur tout les ticks avant que l'anti-cheat commence à renvoyer en arrière ?
+    # -1 pour désactiver
+    max-advantage: 1
+    # Cela vise à empêcher le joueur d'accumuler trop de violations et de ne jamais pouvoir toutes les réinitialiser.
+    max-ceiling: 4
+
+
+Explosion:
+    threshold: 0.001
+    setbackvl: 3
+
+TimerA:
+    setbackvl: 10
+    # Le nombre de millisecondes que le joueur peut accumuler pour une utilisation ultérieure lorsqu'il prend du retard.
+    # Si la valeur est trop élevée, cela pourrait potentiellement permettre de contourner les mécaniques 1.8, comme l'utilisation rapide, la guérison rapide et le tir à l'arc rapide. Une valeur de 120 ms semble être un bon équilibre.
+    drift: 120
+
+# This check limits abuse of the TimerA balance by preventing the player's movement falling too far behind realtime
+TimerLimit:
+    # Ping at which the check will start to limit timer balance, to prevent abuse.
+    # Can cause some setbacks for legitimate players but only if they are over this ping threshold.
+    # -1 to disable
+    ping-abuse-limit-threshold: 1000
+
+NegativeTimer:
+    # Le nombre de millisecondes perdus pendant le déplacement avant de commencer à signaler des infractions.
+    drift: 1200
+
+# Même méthode de vérification que TimerA, mais pour les véhicules.
+VehicleTimer:
+    # Cibler un chronomètre de 1,005.
+    setbackvl: 10
+
+FastBreak:
+    # Combien de millisecondes d'avantage en cassant des blocs trop vite avant de signaler
+    break-threshold: 1000
+    # Combien de millisecondes d'avantage en commençant à casser un bloc trop tôt après le précédent avant de signaler
+    delay-threshold: 1000
+
+PacketOrderI:
+    # Activer si les joueurs sont signalés pour l'utilisation de mods d'animation 1.7
+    exempt-placing-while-digging: false
+
+Behavior:
+    d:
+        angle-threshold: 45.0
+        players-only: true
+        debug: false
+    e:
+        players-only: true
+        debug: false
+        buffer-threshold: 15
+
+Trigger:
+    a:
+        # Attack interval spread analysis
+        players-only: true
+        debug: false
+        sample-size: 10
+        max-spread: 50
+
+WallHit:
+    # Enable detection of hitting through blocks (doors, trapdoors, etc.)
+    enabled: true
+    # Cancel the hit outright instead of only flagging it. Off: obstructed hits are only flagged, and
+    # the buffered path still cancels them from the second hit on the same target.
+    cancel-hits: true
+    # Only check hits against players
+    only-players: false
+    # Setback VL for hitting through blocks
+    setbackvl: 20
+    # Optional material exemptions
+    ignored-blocks: []
+
+EntityPierce:
+    # Enable detection of hitting through other entities
+    enabled: true
+    # Only check hits against players
+    only-players: false
+    # Setback VL for hitting through other entities
+    setbackvl: 30
+
+Hitboxes:
+    extra-expansion: 0.01
+
+Reach:
+    # Limit historical reach against out-of-range targets (milliseconds); -1 disables.
+    max-lag-compensation-ms: 1000
+    # De combien devrions-nous agrandir les hitboxes ? Une augmentation de 0,0005 devrait détecter une portée de 3,0005 ou plus.
+    #
+    # Il y a un agrandissement forcé de 0,03 avec les versions 1.9 à 1.18.1 (pas 1.18.2) ou certaines combinaisons client/serveur en raison
+    # des changements et limitations du protocole. Cette vérification est particulièrement puissante avec les clients 1.7/1.8 sur les serveurs 1.8.
+    threshold: 0.0005
+    # Distance de portée supplémentaire (blocs) ajoutée au-dessus du seuil.
+    # Contrairement au seuil (qui agrandit la hitbox), cela ne prolonge que la distance de portée autorisée,
+    # sans affecter la vérification d'intersection de rayons des hitboxes.
+    # Augmentez si Reach génère des faux positifs en raison du lag/interpolation. 0.0 = par défaut (strict).
+    extra-expansion: 0.01
+    # Devons-nous annuler les coups que nous savons impossibles ?
+    # Les coups entre 3,00 et 3,03 peuvent passer mais seront quand même signalés en raison des limitations de l'ordre des paquets.
+    block-impossible-hits: true
+    # Sends an additional packet at the end of every tick to increase the likelihood of catching cheats.
+    # Injects into server's connection list to send a final packet just before the server flushes.
+    # Increases bandwidth usage for all players but does not decrease overall server performance.
+    # Automatically disabled on 1.8 servers unless force-enable-post-packet is true.
+    # Default: true (enabled on 1.9+ servers)
+    enable-post-packet: true
+    # Force enable post-packet even on 1.8 servers where it is auto-disabled.
+    force-enable-post-packet: false
+    # How fast a player stops being real-time checked after a flag. Lower keeps them checked longer.
+    cancel-buffer-decay: 0.25
+
+exploit:
+    allow-sprint-jumping-when-using-elytra: true
+    # Cette option atténue le placement du joueur sur les ghostblocks en resynchronisant le joueur lorsque cela se produit.
+    allow-building-on-ghostblocks: true
+    distance-to-check-if-ghostblocks: 2
+
+# Activer l'enregistrement des plugins ayant injecté dans Netty lors de la connexion pour déboguer les problèmes de compatibilité
+debug-pipeline-on-join: false
+
+# Enables all experimental checks
+experimental-checks: false
+
+# Enable specific experimental checks individually when experimental-checks is false.
+# When experimental-checks is true, all experimental checks are enabled and this list is ignored.
+enabled-experimental-checks:
+#  - "AirStuck"
+#  - "ElytraL"
+#  - "ElytraM"
+#  - "InventoryF"
+#  - "InventoryG"
+
+# Partage les sections de chunks identiques entre les joueurs pour économiser la mémoire (copie à l'écriture).
+experimental-chunk-sharing: false
+
+reset-item-usage-on-item-update: true
+reset-item-usage-on-attack: true
+reset-item-usage-on-slot-change: true
+reset-item-usage-on-item-use: true
+
+# Grim annule parfois des paquets illégaux, comme ceux liés au chronomètre, après avoir annulé X paquets en une seconde,
+# à partir de combien de paquets annulés devrions-nous simplement expulser le joueur ?
+# Cela est nécessaire car certains limiteurs de paquets ne comptent pas les paquets annulés par Grim.
+packet-spam-threshold: 100
+# Activez ceci pour afficher une trace de pile lorsqu’un joueur est expulsé à cause du packet-spam-threshold
+debug-packet-cancel: false
+
+# Grim peut faire en sorte qu’un joueur sorti de l’état de vol n’ait pas plus de X ms de ping
+# Cela est dû au fait que Grim ne vérifie pas encore les joueurs en vol
+# Pour désactiver, utilisez -1
+max-ping-out-of-flying: 1000
+
+# Ping maximal lorsque la propulsion de feu d’artifice est retirée du joueur.
+# Cela empêche les joueurs à forte latence d’utiliser indéfiniment un seul boost de feu d’artifice avec une élytra.
+max-ping-firework-boost: 1000
+
+# Marqueurs de schéma — ne modifier qu'en sachant ce que l'on fait.
+#   config-flavor:  V2 = build Grim 2.x, V3 = Grim 3.x. Le plugin refuse de
+#                   charger une config dont le flavor ne correspond pas à son
+#                   propre build : une config V3 ouverte par un jar V2 échoue
+#                   immédiatement au lieu de fusionner silencieusement dans
+#                   les mauvaises clés.
+#   config-version: incrémenté à chaque changement de forme incompatible. Les
+#                   anciennes configs sont migrées automatiquement par
+#                   l'updater intégré au prochain démarrage.
+# Grim actualise toujours les permissions mises en cache quand un joueur rejoint
+# le serveur et quand Grim est rechargé, que LuckPerms soit installé ou non.
+# Les hooks d'événements LuckPerms actualisent aussi immédiatement les permissions
+# Grim mises en cache dans les configurations normales.
+# Ce repli périodique n'est nécessaire que pour les changements de permissions en
+# ligne non couverts par ces événements, comme un contexte LuckPerms personnalisé
+# qui n'appelle pas signalContextUpdate, des lacunes de contexte sur Fabric ou un
+# fournisseur de permissions autre que LuckPerms qui change les permissions en direct.
+# Mettez -1 pour désactiver le sondage. Mettez une valeur positive pour actualiser tous les X ticks.
+update-permission-ticks: -1
+
+config-flavor: V2
+config-version: 14

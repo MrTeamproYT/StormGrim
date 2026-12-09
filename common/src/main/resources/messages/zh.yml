@@ -1,0 +1,134 @@
+# \u00BB иЎЁз¤є В» (з›ёеЅ“дєЋзј©е°Џз‰€зљ„ >>), ANSIе’ЊUTF-8зљ„жѕз¤єж–№ејЏжњ‰ж‰ЂдёЌеђЊ,жњ‰ж—¶дЅ з”љи‡іеЏЇд»Ґзњ‹е€°д№±з Ѓ.
+prefix: "&bStormGrim &8\u00BB"
+
+alerts-enabled: "%prefix% &fи­¦жЉҐ е·ІејЂеђЇ"
+alerts-disabled: "%prefix% &fи­¦жЉҐ е·Із¦Ѓз”Ё"
+verbose-enabled: "%prefix% &fиЇ¦з»†и­¦жЉҐ е·ІејЂеђЇ"
+verbose-disabled: "%prefix% &fиЇ¦з»†и­¦жЉҐ е·Із¦Ѓз”Ё"
+brands-enabled: "%prefix% &fжѕз¤єе®ўж€·з«ЇеђЌз‰Њ е·ІејЂеђЇ"
+brands-disabled: "%prefix% &fжѕз¤єе®ўж€·з«ЇеђЌз‰Њ е·Із¦Ѓз”Ё"
+client-brand-format: "%prefix% &f%player% з”Ё %brand% еЉ е…Ґдє†жёёж€Џ"
+console-specify-target: "%prefix% &cж‚Ёеї…йЎ»жЊ‡е®љдёЂдёЄз›®ж ‡дЅњдёєжЋ§е€¶еЏ°!"
+reloading: "%prefix% &7й‡ЌиЅЅй…ЌзЅ®дё­..."
+reloaded: "%prefix% &fй…ЌзЅ®е·Із»Џй‡ЌиЅЅе®ЊжЇ•."
+reload-failed: "%prefix% &cй‡ЌиЅЅй…ЌзЅ®е¤±иґҐ."
+player-not-found: "%prefix% &cжЊ‡е®љзЋ©е®¶дёЌе­ењЁж€–з¦»зєї!"
+player-not-this-server: "%prefix% &cжЊ‡е®љзЋ©е®¶дёЌењЁж­¤жњЌеЉЎе™ЁдёЉпјЃ"
+sender-not-found: "%prefix% &cе¦‚жћњдЅ иў«и±Ѓе…ЌпјЊе€™ж— жі•дЅїз”Ёж­¤е‘Ѕд»¤пјЃ"
+spectate-return: "<click:run_command:/grim stopspectating><hover:show_text:\"/grim stopspectating\">\n%prefix% &fз‚№е‡»иї™й‡Њиї”е›ћд№‹е‰Ќзљ„дЅЌзЅ®\n</hover></click>"
+cannot-spectate-return: "%prefix% &cж‚ЁеЏЄиѓЅењЁи§‚зњ‹зЋ©е®¶еђЋж‰§иЎЊж­¤ж“ЌдЅњ"
+cannot-run-on-self: "%prefix% &cдЅ дёЌиѓЅеЇ№и‡Єе·±дЅїз”Ёж­¤е‘Ѕд»¤!"
+upload-log: "%prefix% &fе·Із»Џе°†ж—Ґеї—ж–‡д»¶дёЉдј и‡і: %url%"
+upload-log-start: "%prefix% &fдёЉдј дё­...иЇ·з­‰еѕ…"
+upload-log-not-found: "%prefix% &cж‰ѕдёЌе€°иЇҐж—Ґеї—."
+upload-log-upload-failure: "%prefix% &cдёЉиЅЅж­¤ж—Ґеї—ж—¶е‡єй”™, жњ‰е…іиЇ¦з»†дїЎжЃЇ, иЇ·еЏ‚й…жЋ§е€¶еЏ°"
+disconnect:
+    timeout: "<lang:disconnect.timeout>"
+    closed: "<lang:disconnect.closed>"
+    error: "<red>An error occurred whilst processing packets. Please contact the administrators."
+    blacklisted-forge: "<red>Your forge version is blacklisted due to inbuilt reach hacks.<newline><gold>Versions affected: 1.18.2-1.19.3<newline><newline><red>Please see https://github.com/MinecraftForge/MinecraftForge/issues/9309."
+run-as-player: "%prefix% &cж­¤е‘Ѕд»¤еЏЄиѓЅз”±зЋ©е®¶дЅїз”ЁпјЃ"
+run-as-player-or-console: "%prefix% &cж­¤е‘Ѕд»¤еЏЄиѓЅз”±зЋ©е®¶ж€–жЋ§е€¶еЏ°дЅїз”ЁпјЃ"
+webhook-not-enabled: "Discord webhooks are not enabled!"
+webhook-test-message: "test message"
+webhook-test-succeeded: "Discord webhook test succeeded!"
+webhook-test-failed: "Discord webhook test failed!"
+
+# еЏй‡Џ:
+# %prefix% - е‰ЌзјЂ
+# %player% - зЋ©е®¶
+# %check_name% - жЈЂжџҐеђЌе­—
+# %description% - жЈЂжџҐзљ„д»‹з»Ќ
+# %experimental% - жЈЂжџҐжЇеђ¦жЇе®ћйЄЊжЂ§
+# %vl% - VLеЂј
+# %verbose% - жЈЂжџҐдё­зљ„йўќе¤–дїЎжЃЇиЇґжЋпјЊдѕ‹е¦‚еЃЏз§»й‡ЏпјЊе№¶йќћж‰Ђжњ‰жЈЂжџҐйѓЅдјљж·»еЉ дїЎжЃЇ
+# %reason% - what the check was uncertain about when it flagged, empty for checks that do not name one
+alerts-reason-format: "\n&8еЋџе› : &f%reason%"
+alerts-format: "%prefix% &f%player% &bи§¦еЏ‘дє† <hover:show_text:\"&b%check_name%%experimental%\n&8жЏЏиї°: &f%description%%reason%\">&f%check_name%%experimental%</hover> &f(x&c%vl%&f) &7%verbose%"
+alerts-format-proxy: "%prefix% &f[&cproxy&f] &f%player% &bи§¦еЏ‘дє† <hover:show_text:\"&b%check_name%%experimental%\n&8жЏЏиї°: &f%description%%reason%\">&f%check_name%%experimental%</hover> &f(x&c%vl%&f) &7%verbose%"
+experimental-symbol: "*"
+
+profile:
+    - "&7======================"
+    - "%prefix% &f%player% &b зљ„дїЎжЃЇ"
+    - "&bе»¶иїџ: &f%ping%"
+    - "&bз‰€жњ¬: &f%version%"
+    - "&bе®ўж€·з«Їећ‹еЏ·: &f%brand%"
+    - "&bж°ґе№ізЃµж•Џеє¦: &f%h_sensitivity%%"
+    - "&bећ‚з›ґзЃµж•Џеє¦: &f%v_sensitivity%%"
+    - "&bFastMath: &f%fast_math%"
+    - "&7======================"
+help:
+    - "&7======================"
+    - "/grim alerts &f- &7жѕз¤є/йљђи—Џ и­¦жЉҐ"
+    - "/grim brands &f- &7жѕз¤є/йљђи—Џ е®ўж€·з«ЇеђЌз‰Њ"
+    - "/grim profile <player> &f- &7жџҐзњ‹зЋ©е®¶дїЎжЃЇ"
+    - "/grim help &f- &7жџҐзњ‹ж­¤её®еЉ©ж¶€жЃЇ"
+    - "/grim debug <player> &f- &7ејЂеЏ‘иЂ…йў„жµ‹иѕ“е‡є"
+    - "/grim perf &f- &7ејЂеЏ‘иЂ…жЇ«з§’йў„жµ‹"
+    - "/grim reload &f- &7й‡Ќж–°еЉ иЅЅй…ЌзЅ®"
+    - "/grim spectate <player> &f- &7и§‚зњ‹зЋ©е®¶"
+    - "/grim verbose &f- &7жѕз¤єж— зј“е†ІеЊєзљ„жЇЏдёЄж‹‰е›ћ"
+    - "/grim log [1-999] &f- &7йў„жµ‹ж ‡еї—зљ„и°ѓиЇ•ж—Ґеї—"
+    - "/grim history <player> &f- &7жџҐзњ‹дјљиЇќе€—иЎЁпј€жњЂж–°дје…€пј‰"
+    - "/grim history <player> page <N> &f- &7и·іиЅ¬е€°дјљиЇќе€—иЎЁзљ„з¬¬ N йЎµ"
+    - "/grim history <player> session <N|latest> [-d] [-v] &f- &7жџҐзњ‹жџђж¬ЎдјљиЇќиЇ¦жѓ…пј€жњЂж–°иїќи§„дје…€пј‰"
+    - "/grim history <player> session <N|latest> page <N> [-d] [-v] &f- &7жџҐзњ‹дјљиЇќиЇ¦жѓ…зљ„з¬¬ N йЎµиїќи§„"
+    - "&7======================"
+
+# === /grim history ===
+# еџєдєЋдјљиЇќзљ„еЋ†еЏІз•ЊйќўгЂ‚дё‹ж–№ж‰Ђжњ‰иЎЊйѓЅжЇеЏЇй…ЌзЅ®зљ„ MiniMessage жЁЎжќїгЂ‚
+# й»и®¤ж‚¬еЃњж–‡жњ¬дЅЌдєЋе†…иЃ” <hover:show_text:'...'> ж ‡з­ѕе’Њдё‹ж–№зљ„ж‚¬еЃњз‰‡ж®µй”®дё­пј›
+# з§»й™¤е†…иЃ”ж‚¬еЃњеЌіеЏЇдЅїз”ЁжёІжџ“е™Ё fallbackгЂ‚
+
+grim-history-load-failure: "%prefix% &cеЋ†еЏІе­ђзі»з»џеЉ иЅЅе¤±иґҐпјЃиЇ·жЈЂжџҐжњЌеЉЎе™ЁжЋ§е€¶еЏ°дё­зљ„й”™иЇЇгЂ‚"
+grim-history-disabled: "%prefix% &cеЋ†еЏІе­ђзі»з»џе·Із¦Ѓз”ЁпјЃ"
+grim-history-failed: "%prefix% &cеЋ†еЏІеЉ иЅЅе¤±иґҐпјљ&7%error%"
+grim-history-unknown-player: "%prefix% &cжњЄзџҐзЋ©е®¶пјљ&f%player%"
+grim-history-no-sessions: "%prefix% &7жІЎжњ‰ &f%player% &7зљ„дјљиЇќеЋ†еЏІгЂ‚"
+grim-history-session-not-found: "%prefix% &cжњЄж‰ѕе€° &f%player% &cзљ„з¬¬ &f%ordinal% &cж¬ЎдјљиЇќгЂ‚"
+
+# дјљиЇќе€—иЎЁ вЂ” еЏЇз”ЁеЌ дЅЌз¬¦: %prefix% %player% %page% %max_pages%
+grim-history-header: "%prefix% &bжѕз¤є &f%player% зљ„дјљиЇќеЋ†еЏІ &8[&f%page%&7/&f%max_pages%&8]"
+# еЌ•жќЎдјљиЇќж‘и¦Ѓ вЂ” еЏЇз”ЁеЌ дЅЌз¬¦:
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %crashed_marker% %session_uuid% %detail_command%
+# еЅ“дјљиЇќе› жњЌеЉЎе™Ёеґ©жєѓгЂЃkill -9 ж€–жњЄи§¦еЏ‘ UserDisconnectEvent зљ„иїћжЋҐй‡ЌзЅ®иЂЊйќћж­Јеёёе…ій—­ж—¶пјЊ
+# %crashed_marker% дјље±•ејЂдёє grim-history-crashed-markerпј›ж­ЈењЁиї›иЎЊж€–ж­Јеёёе…ій—­зљ„дјљиЇќе€™дёєз©єе­—з¬¦дёІгЂ‚
+grim-history-session: "<hover:show_text:'&bдјљиЇќ &7%session_uuid%<newline>&7з‚№е‡»ж€–иїђиЎЊ &e%detail_command%<newline>&7жџҐзњ‹дјљиЇќиЇ¦жѓ…гЂ‚'>%prefix% &8[&b%grim_version%&8] &8[&b%server_name%&8] &8[&b%client_version%&8] &bз¬¬ &f%ordinal% &bж¬ЎдјљиЇќпјЊж—¶й•ї &f%duration%&bпјЊеђ« &c%violations% &bж¬Ўиїќи§„ &8[&c%unique_checks%&8]%crashed_marker% &8(&7%timeago% е‰Ќ&8)</hover>"
+
+# ж›їжЌўе€° %crashed_marker% зљ„е†…иЃ”ж ‡и®°пјљд»…еЇ№ closed_at == last_activity зљ„дјљиЇќжѕз¤є
+# пј€еЌіз”±дё‹ж¬ЎеђЇеЉЁзљ„еґ©жєѓж‰«жЏЏиЂЊйќћж­Јеёёж–­ејЂи·Їеѕ„ж ‡и®°зљ„дјљиЇќпј‰гЂ‚еЊ…еђ«е‰ЌеЇјз©єж јпјЊ
+# иї™ж ·е­ењЁж—¶иЇ»иµ·жќҐи‡Єз„¶пјЊзјєе¤±ж—¶д№џдјљж¶€е¤±гЂ‚
+grim-history-crashed-marker: " &8(&cеґ©жєѓ&8)"
+
+# дјљиЇќиЇ¦жѓ… вЂ” еЏЇз”ЁеЌ дЅЌз¬¦:
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %bucket_size%
+grim-history-detail-header: "%prefix% &bжѕз¤є &f%player% &bзљ„з¬¬ &f%ordinal% &bж¬ЎдјљиЇќиЇ¦жѓ…пјљ"
+grim-history-detail-meta1: "%prefix% &bGrimпјљ&f%grim_version%&bпјЊжњЌеЉЎе™Ёпјљ&f%server_name%&bпјЊж—¶й•їпјљ&f%duration%&bпјЊж—¶й—ґпјљ&7%timeago% е‰Ќ"
+grim-history-detail-meta2: "%prefix% &bе®ўж€·з«Їпјљ&f%client_version%&bпјЊе“Ѓз‰Њпјљ&f%client_brand%"
+grim-history-detail-violations-header: "%prefix% &bиїќи§„пјљ&8(е…± %violations% ж¬ЎпјЊз‹¬з«‹жЈЂжџҐ %unique_checks% дёЄ)"
+grim-history-detail-empty: "%prefix% &7- (ж— )"
+# е€†з»„иЎЊпј€й»и®¤пј‰ вЂ” еЏЇз”ЁеЌ дЅЌз¬¦: %prefix% %offset% %checks_list%
+#   %bucket_start% %bucket_end% %bucket_hover_entries%
+#   %checks_list% жЇз”Ё ", " ж‹јжЋҐ grim-history-check-count йЎ№жћ„ж€ђзљ„е€—иЎЁ
+grim-history-detail-group: "<hover:show_text:'&b%bucket_start%вЂ“%bucket_end% е†…зљ„иїќи§„:%bucket_hover_entries%'>%prefix% &7- %checks_list% &8(&b%offset%&8)</hover>"
+grim-history-detail-group-hover: "&b%bucket_start%вЂ“%bucket_end% е†…зљ„иїќи§„:%bucket_hover_entries%"
+grim-history-detail-group-hover-entry: "<newline>&8  %offset% &b%check%%description%%verbose%"
+grim-history-hover-description: " вЂ” &f%description%"
+grim-history-detail-group-hover-verbose: " вЂ” &7%verbose%"
+# еЌ•жќЎеЋџе§‹иїќи§„иЎЊпј€--detailedпј‰ вЂ” еЏЇз”ЁеЌ дЅЌз¬¦:
+#   %prefix% %offset% %check% %description% %vl% %verbose%
+grim-history-detail-entry: "%prefix% &7- &f%check% &8(&b%offset%&8)&7 %verbose%"
+grim-history-detail-entry-hover: "&b%check%%description%<newline>&8@ %offset% вЂ” vl %vl%%verbose%"
+grim-history-detail-entry-hover-verbose: "<newline>&7%verbose%"
+# %checks_list% дё­жЇЏдёЄжЈЂжџҐйЎ№зљ„е†…йѓЁж јејЏ вЂ” еЏЇз”ЁеЌ дЅЌз¬¦: %check_name% %count%
+grim-history-check-count: "&f%check_name%&7 x&c%count%"
+
+# жЁЎејЏж ‡и®° вЂ” еЏ‚и§Ѓ config.yml йЎ¶йѓЁзљ„жіЁй‡ЉгЂ‚
+config-flavor: V2
+config-version: 3
+

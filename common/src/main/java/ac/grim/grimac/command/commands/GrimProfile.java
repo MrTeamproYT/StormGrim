@@ -1,0 +1,71 @@
+package ac.grim.grimac.command.commands;
+
+import ac.grim.grimac.GrimAPI;
+import ac.grim.grimac.command.BuildableCommand;
+import ac.grim.grimac.ml.MlManager;
+import ac.grim.grimac.ml.MlMenuManager;
+import ac.grim.grimac.platform.api.command.PlayerSelector;
+import ac.grim.grimac.platform.api.manager.cloud.CloudPlatformCommandArguments;
+import ac.grim.grimac.platform.api.player.PlatformPlayer;
+import ac.grim.grimac.platform.api.sender.Sender;
+import ac.grim.grimac.player.GrimPlayer;
+import ac.grim.grimac.utils.anticheat.MessageUtil;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.incendo.cloud.CommandManager;
+import org.incendo.cloud.context.CommandContext;
+import org.jetbrains.annotations.NotNull;
+
+
+public class GrimProfile implements BuildableCommand {
+    @Override
+    public void register(CommandManager<Sender> commandManager, CloudPlatformCommandArguments arguments) {
+        commandManager.command(
+                commandManager.commandBuilder("grim", "grimac")
+                        .literal("profile")
+                        .permission("grim.profile")
+                        .required("target", arguments.singlePlayerSelectorParser())
+                        .handler(this::handleProfile)
+        );
+    }
+
+    private void handleProfile(@NotNull CommandContext<Sender> context) {
+        Sender sender = context.sender();
+        PlayerSelector target = context.get("target");
+
+        PlatformPlayer targetPlatformPlayer = target.getSinglePlayer() != null ? target.getSinglePlayer().getPlatformPlayer() : null;
+        if (targetPlatformPlayer == null) {
+            sender.sendMessage(MessageUtil.getParsedComponent(sender, "player-not-found", "%prefix% &cPlayer not found!"));
+            return;
+        }
+        if (targetPlatformPlayer.isExternalPlayer()) {
+            sender.sendMessage(MessageUtil.getParsedComponent(sender,"player-not-this-server", "%prefix% &cThis player isn't on this server!"));
+            return;
+        }
+
+        GrimPlayer grimPlayer = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(targetPlatformPlayer.getUniqueId());
+        if (grimPlayer == null) {
+            sender.sendMessage(MessageUtil.getParsedComponent(sender, "player-not-found", "%prefix% &cPlayer is exempt or offline!"));
+            return;
+        }
+
+        if (sender.isPlayer() && sender.getPlatformPlayer() != null) {
+            MlMenuManager.INSTANCE.openProfile(sender, targetPlatformPlayer.getUniqueId());
+            return;
+        }
+
+        for (String message : GrimAPI.INSTANCE.getConfigManager().getConfig().getStringList("profile")) {
+            final Component component = MessageUtil.miniMessage(message);
+            sender.sendMessage(MessageUtil.replacePlaceholders(grimPlayer, component));
+        }
+
+        MlManager.PlayerInfo info = MlManager.INSTANCE.playerInfo(targetPlatformPlayer.getUniqueId());
+        if (info == null) return;
+        sender.sendMessage(Component.text("ML: " + MlManager.percent(info.averageScore())
+                + " avg | " + MlManager.percent(info.score()) + " current | " + info.flags() + " flags", NamedTextColor.AQUA));
+        for (MlManager.Teammate teammate : info.teammates()) {
+            sender.sendMessage(Component.text("Teammate " + teammate.name() + ": "
+                    + MlManager.percent(teammate.confidence()), NamedTextColor.GRAY));
+        }
+    }
+}

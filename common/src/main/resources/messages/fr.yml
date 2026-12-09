@@ -1,0 +1,139 @@
+# \u00BB se traduit par В» (double >>). Les interprГ©tations diffГЁrent entre les normes ANSI et UTF-8... vous pouvez mГЄme voir ? en raison de cela
+prefix: "&bStormGrim &8\u00BB"
+
+alerts-enabled: "%prefix% &fAlertes activГ©es"
+alerts-disabled: "%prefix% &fAlertes dГ©sactivГ©es"
+verbose-enabled: "%prefix% &fVerbose enabled"
+verbose-disabled: "%prefix% &fVerbose disabled"
+brands-enabled: "%prefix% &fBrands enabled"
+brands-disabled: "%prefix% &fBrands disabled"
+client-brand-format: "%prefix% &f%player% a rejoint en utilisant %brand%"
+console-specify-target: "%prefix% &cVous devez spГ©cifier une cible en tant que console !"
+reloading: "%prefix% &7Reloading config..."
+reloaded: "%prefix% &fConfig has been reloaded."
+reload-failed: "%prefix% &cFailed to reload config."
+player-not-found: "%prefix% &cPlayer est ignorГ© ou hors ligne !"
+player-not-this-server: "%prefix% &cPlayer n'est pas sur ce serveur !"
+sender-not-found: "%prefix% &cVous ne pouvez pas utiliser cette commande si vous ГЄtes exemptГ© !"
+spectate-return: "<click:run_command:/grim stopspectating><hover:show_text:\"/grim stopspectating\">\n%prefix% &fClickez ici pour retourner Г  votre position d'origine\n</hover></click>"
+cannot-spectate-return: "%prefix% &cVous pouvez faire cela uniquement en Г©tant en spectateur"
+cannot-run-on-self: "%prefix% &cVous ne pouvez pas utiliser cette commande sur vous-mГЄme !"
+upload-log: "%prefix% &fLe fichier de dГ©bogage a Г©tГ© tГ©lГ©versГ© vers : %url%"
+upload-log-start: "%prefix% &fTГ©lГ©versement du journal... Veuillez patienter"
+upload-log-not-found: "%prefix% &cUImpossible de trouver le journal de dГ©bogage"
+upload-log-upload-failure: "%prefix% &cUne erreur est survenue lors du tГ©lГ©versement de ce journal, regardez la console pour plus d'information"
+disconnect:
+    timeout: "<lang:disconnect.timeout>"
+    closed: "<lang:disconnect.closed>"
+    error: "<red>An error occurred whilst processing packets. Please contact the administrators."
+    blacklisted-forge: "<red>Your forge version is blacklisted due to inbuilt reach hacks.<newline><gold>Versions affected: 1.18.2-1.19.3<newline><newline><red>Please see https://github.com/MinecraftForge/MinecraftForge/issues/9309."
+run-as-player: "%prefix% &cCette commande ne peut ГЄtre utilisГ©e que par les joueurs !"
+run-as-player-or-console: "%prefix% &cCette commande ne peut ГЄtre utilisГ©e que par les joueurs ou la console !"
+webhook-not-enabled: "Discord webhooks are not enabled!"
+webhook-test-message: "test message"
+webhook-test-succeeded: "Discord webhook test succeeded!"
+webhook-test-failed: "Discord webhook test failed!"
+
+# Placeholders valides :
+# %prefix%
+# %player%
+# %check_name%
+# %description%
+# %experimental%
+# %vl% - violations
+# %verbose% - Informations supplГ©mentaires sur les vГ©rifivations comme les Г©carts, toutes les vГ©rifications n'ajoutent pas d'information
+# %reason% - what the check was uncertain about when it flagged, empty for checks that do not name one
+alerts-reason-format: "\n&8Raison: &f%reason%"
+alerts-format: "%prefix% &f%player% &ba Г©chouГ© <hover:show_text:\"&b%check_name%%experimental%\n&8Description: &f%description%%reason%\">&f%check_name%%experimental%</hover> &f(x&c%vl%&f) &7%verbose%"
+alerts-format-proxy: "%prefix% &f[&cproxy&f] &f%player% &ba Г©chouГ© <hover:show_text:\"&b%check_name%%experimental%\n&8Description: &f%description%%reason%\">&f%check_name%%experimental%</hover> &f(x&c%vl%&f) &7%verbose%"
+experimental-symbol: "*"
+
+profile:
+    - "&7======================"
+    - "%prefix% &bProfil de &f%player%"
+    - "&bPing: &f%ping%"
+    - "&bVersion du client : &f%version%"
+    - "&bNature du client : &f%brand%"
+    - "&bSensibilitГ© Horizontale : &f%h_sensitivity%%"
+    - "&bSensibilitГ© Verticale : &f%v_sensitivity%%"
+    - "&bFastMath est activГ© : &f%fast_math%"
+    - "&7======================"
+help:
+    - "&7======================"
+    - "/grim alerts &f- &7Activer/DГ©sactiver les alertes"
+    - "/grim brands &f- &7Toggle brands"
+    - "/grim profile <player> &f- &7Voir le profil du joueur"
+    - "/grim help &f- &7Afficher l'aide"
+    - "/grim debug <player> &f- &7Afficher les informations de dГ©bogage du joueur"
+    - "/grim perf &f- &7Afficher les informations de performance"
+    - "/grim reload &f- &7Recharger la configuration"
+    - "/grim spectate <player> &f- &7Regarder un joueur"
+    - "/grim verbose &f- &7Affiche chaqu'une de vos violations, sans tampons"
+    - "/grim log [0-255] &f- &7TГ©lГ©verse un journal de dГ©bogage pour les indicateurs de prГ©diction"
+    - "/grim history <player> &f- &7Liste des sessions (les plus rГ©centes en premier)"
+    - "/grim history <player> page <N> &f- &7Aller Г  la page N de la liste des sessions"
+    - "/grim history <player> session <N|latest> [-d] [-v] &f- &7DГ©tail d'une session (violations les plus rГ©centes en premier)"
+    - "/grim history <player> session <N|latest> page <N> [-d] [-v] &f- &7DГ©tail d'une session, page N des violations"
+    - "&7======================"
+
+# === /grim history ===
+# UI d'historique basГ©e sur les sessions. Toutes les lignes ci-dessous sont des
+# modГЁles MiniMessage configurables. Les hovers par dГ©faut vivent dans les tags
+# inline <hover:show_text:'...'> et les clГ©s de fragments de hover ci-dessous ;
+# retirez le hover inline pour utiliser le fallback du renderer.
+
+grim-history-load-failure: "%prefix% &cLe sous-systГЁme d'historique n'a pas pu ГЄtre chargГ© ! VГ©rifiez la console du serveur pour les erreurs."
+grim-history-disabled: "%prefix% &cLe sous-systГЁme d'historique est dГ©sactivГ© !"
+grim-history-failed: "%prefix% &cГ‰chec du chargement de l'historique : &7%error%"
+grim-history-unknown-player: "%prefix% &cJoueur inconnu : &f%player%"
+grim-history-no-sessions: "%prefix% &7Pas d'historique de sessions pour &f%player%&7."
+grim-history-session-not-found: "%prefix% &cSession &f%ordinal%&c introuvable pour &f%player%&c."
+
+# Liste des sessions вЂ” placeholders valides : %prefix% %player% %page% %max_pages%
+grim-history-header: "%prefix% &bAffichage de l'historique des sessions pour &f%player% &8[&f%page%&7/&f%max_pages%&8]"
+# Ligne de rГ©sumГ© d'une session вЂ” placeholders valides :
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %crashed_marker% %session_uuid% %detail_command%
+# %crashed_marker% s'Г©tend en grim-history-crashed-marker pour les sessions
+# dont la connexion a disparu sans fermeture propre (crash serveur, kill -9,
+# RST de canal sans UserDisconnectEvent). ChaГ®ne vide pour les sessions en
+# cours ou closes proprement.
+grim-history-session: "<hover:show_text:'&bSession &7%session_uuid%<newline>&7Cliquez ou exГ©cutez &e%detail_command%<newline>&7pour afficher les dГ©tails de la session.'>%prefix% &8[&b%grim_version%&8] &8[&b%server_name%&8] &8[&b%client_version%&8] &bSession &f%ordinal%&b, durГ©e &f%duration%&b, avec &c%violations%&b violations &8[&c%unique_checks%&8]%crashed_marker% &8(&7il y a %timeago%&8)</hover>"
+
+# Marqueur en ligne substituГ© dans %crashed_marker% pour les sessions dont
+# closed_at == last_activity (c.-Г -d. estampillГ©es par le balayage de crash
+# au prochain dГ©marrage, et non par le chemin de dГ©connexion). Inclut un
+# espace de tГЄte pour que le marqueur se lise naturellement quand il est
+# prГ©sent et disparaisse proprement quand il est vide.
+grim-history-crashed-marker: " &8(&ccrash&8)"
+
+# DГ©tail de session вЂ” placeholders valides :
+#   %prefix% %player% %ordinal% %grim_version% %server_name%
+#   %client_version% %client_brand% %duration% %timeago%
+#   %violations% %unique_checks% %bucket_size%
+grim-history-detail-header: "%prefix% &bDГ©tail de la session &f%ordinal% &bde &f%player%&b :"
+grim-history-detail-meta1: "%prefix% &bGrim : &f%grim_version%&b, Serveur : &f%server_name%&b, DurГ©e : &f%duration%&b, Date : &7il y a %timeago%"
+grim-history-detail-meta2: "%prefix% &bClient : &f%client_version%&b, Marque : &f%client_brand%"
+grim-history-detail-violations-header: "%prefix% &bViolations : &8(%violations% au total, %unique_checks% uniques)"
+grim-history-detail-empty: "%prefix% &7- (aucune)"
+# Ligne groupГ©e (par dГ©faut) вЂ” placeholders valides : %prefix% %offset% %checks_list%
+#   %bucket_start% %bucket_end% %bucket_hover_entries%
+#   %checks_list% est construite en joignant les entrГ©es grim-history-check-count avec ", "
+grim-history-detail-group: "<hover:show_text:'&bViolations entre &f%bucket_start%вЂ“%bucket_end%&b :%bucket_hover_entries%'>%prefix% &7- %checks_list% &8(&b%offset%&8)</hover>"
+grim-history-detail-group-hover: "&bViolations entre &f%bucket_start%вЂ“%bucket_end%&b :%bucket_hover_entries%"
+grim-history-detail-group-hover-entry: "<newline>&8  %offset% &b%check%%description%%verbose%"
+grim-history-hover-description: " вЂ” &f%description%"
+grim-history-detail-group-hover-verbose: " вЂ” &7%verbose%"
+# Ligne de violation brute (--detailed) вЂ” placeholders valides :
+#   %prefix% %offset% %check% %description% %vl% %verbose%
+grim-history-detail-entry: "%prefix% &7- &f%check% &8(&b%offset%&8)&7 %verbose%"
+grim-history-detail-entry-hover: "&b%check%%description%<newline>&8@ %offset% вЂ” vl %vl%%verbose%"
+grim-history-detail-entry-hover-verbose: "<newline>&7%verbose%"
+# Format interne pour chaque check dans %checks_list% вЂ” placeholders valides : %check_name% %count%
+grim-history-check-count: "&f%check_name%&7 x&c%count%"
+
+# Marqueurs de schГ©ma вЂ” voir le commentaire d'en-tГЄte dans config.yml.
+config-flavor: V2
+config-version: 3
+
