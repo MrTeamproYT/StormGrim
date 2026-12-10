@@ -521,6 +521,12 @@ public class CheckManagerListener extends PacketListenerAbstract {
 
         if (isFlying) {
             WrapperPlayClientPlayerFlying flying = new WrapperPlayClientPlayerFlying(event);
+            if (player.inventoryMovementBlockedUntil > System.currentTimeMillis() && player.hasInventoryOpen && flying.hasPositionChanged() && !player.inVehicle() && !player.packetStateData.lastPacketWasTeleport) {
+                event.setCancelled(true);
+                player.onPacketCancel();
+                player.getSetbackTeleportUtil().executeNonSimulatingForceResync();
+                return;
+            }
             Location pos = flying.getLocation();
             boolean ignoreRotation = player.packetStateData.lastPacketWasOnePointSeventeenDuplicate && player.isIgnoreDuplicatePacketRotation();
             handleFlying(player, pos.getX(), pos.getY(), pos.getZ(), ignoreRotation ? 0 : pos.getYaw(), ignoreRotation ? 0 : pos.getPitch(), flying.hasPositionChanged(), flying.hasRotationChanged() && !ignoreRotation, flying.isOnGround(), teleportData);

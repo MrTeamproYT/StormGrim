@@ -218,7 +218,7 @@ public final class SpoofVisibilityManager {
                 WrappedBlockState s = viewer.compensatedWorld.getBlock(x + d[0], y + d[1], z + d[2]);
                 if (s == null) continue;
                 String n = String.valueOf(s.getType().getName()).toUpperCase(java.util.Locale.ROOT);
-                if (n.contains("AIR") || n.contains("CHEST") || n.contains("SHULKER_BOX") || n.equals("BARREL") || n.endsWith("FURNACE") || n.equals("HOPPER") || n.equals("DISPENSER") || n.equals("DROPPER") || n.equals("BREWING_STAND") || n.equals("SMOKER") || n.equals("BLAST_FURNACE")) continue;
+                if (n.contains("AIR") || n.contains("CHEST") || n.contains("SHULKER_BOX") || n.equals("BARREL") || n.endsWith("FURNACE") || n.equals("HOPPER") || n.equals("DISPENSER") || n.equals("DROPPER") || n.equals("BREWING_STAND") || n.equals("SMOKER") || n.equals("BLAST_FURNACE") || n.equals("CRAFTER") || n.equals("DECORATED_POT") || n.equals("CHISELED_BOOKSHELF") || n.equals("JUKEBOX") || n.equals("LECTERN") || n.equals("SPAWNER") || n.equals("TRIAL_SPAWNER") || n.equals("VAULT")) continue;
                 return s.getGlobalId();
             }
             return 0;
@@ -233,8 +233,13 @@ public final class SpoofVisibilityManager {
                 double dy = (viewer.y + viewer.getEyeHeight()) - (pos.y + 0.5);
                 double dz = viewer.z - (pos.z + 0.5);
                 double distSq = dx * dx + dy * dy + dz * dz;
-                double reveal = Math.max(10.0, revealRadius());
-                if (distSq < reveal * reveal || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5), pos)) {
+                double reveal = Math.max(2.5, revealRadius());
+                boolean visible = distSq < reveal * reveal
+                        || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5), pos)
+                        || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.2, pos.y + 0.5, pos.z + 0.2), pos)
+                        || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.8, pos.y + 0.5, pos.z + 0.8), pos)
+                        || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.5, pos.y + 0.8, pos.z + 0.5), pos);
+                if (visible) {
                     hiddenContainers.remove(pos);
                     try {
                         PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, new WrapperPlayServerBlockChange(pos, entry.getValue().getGlobalId()));
@@ -252,21 +257,31 @@ public final class SpoofVisibilityManager {
                 for (int x = baseX - dist; x <= baseX + dist; x++) {
                     for (int z = baseZ - dist; z <= baseZ + dist; z++) {
                         if (Math.abs(x - baseX) != dist && Math.abs(z - baseZ) != dist) continue;
-                        for (int y = Math.max(0, baseY - 6); y <= Math.min(255, baseY + 6); y++) {
+                        for (int y = Math.max(0, baseY - 16); y <= Math.min(255, baseY + 16); y++) {
                             if (++checked > 6000) return;
                             Vector3i pos = new Vector3i(x, y, z);
                             if (hiddenContainers.containsKey(pos)) continue;
                             WrappedBlockState state = viewer.compensatedWorld.getBlock(x, y, z);
                             if (state == null) continue;
                             String name = state.getType().getName().toString().toUpperCase(java.util.Locale.ROOT);
-                            if (!(name.contains("CHEST") || name.contains("SHULKER_BOX") || name.equals("BARREL") || name.endsWith("FURNACE") || name.equals("HOPPER") || name.equals("DISPENSER") || name.equals("DROPPER") || name.equals("BREWING_STAND") || name.equals("SMOKER") || name.equals("BLAST_FURNACE"))) continue;
+                            boolean hideBlock = name.contains("CHEST") || name.contains("SHULKER_BOX") || name.equals("BARREL")
+                                    || name.endsWith("FURNACE") || name.equals("HOPPER") || name.equals("DISPENSER")
+                                    || name.equals("DROPPER") || name.equals("BREWING_STAND") || name.equals("SMOKER")
+                                    || name.equals("BLAST_FURNACE") || name.equals("CRAFTER") || name.equals("DECORATED_POT")
+                                    || name.equals("CHISELED_BOOKSHELF") || name.equals("JUKEBOX") || name.equals("LECTERN")
+                                    || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER") || name.equals("VAULT");
+                            if (!hideBlock) continue;
                             double dx = viewer.x - (x + 0.5);
                             double dy = (viewer.y + viewer.getEyeHeight()) - (y + 0.5);
                             double dz = viewer.z - (z + 0.5);
                             double distSq = dx * dx + dy * dy + dz * dz;
-                            double reveal = Math.max(10.0, revealRadius());
+                            double reveal = Math.max(2.5, revealRadius());
                             if (distSq < reveal * reveal || distSq > maxDistance() * maxDistance()) continue;
-                            if (SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(x + 0.5, y + 0.5, z + 0.5), pos)) continue;
+                            Vector3d c = new Vector3d(x + 0.5, y + 0.5, z + 0.5);
+                            if (SpoofOcclusion.isPointVisible(viewer, c, pos)
+                                    || SpoofOcclusion.isPointVisible(viewer, new Vector3d(x + 0.2, y + 0.5, z + 0.2), pos)
+                                    || SpoofOcclusion.isPointVisible(viewer, new Vector3d(x + 0.8, y + 0.5, z + 0.8), pos)
+                                    || SpoofOcclusion.isPointVisible(viewer, new Vector3d(x + 0.5, y + 0.8, z + 0.5), pos)) continue;
                             hiddenContainers.put(pos, state);
                             try {
                                 PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, new WrapperPlayServerBlockChange(pos, replacementBlockId(viewer, x, y, z)));
@@ -341,7 +356,17 @@ public final class SpoofVisibilityManager {
                 double dz = viewer.z - z;
                 double distSq = dx * dx + dy * dy + dz * dz;
                 double max = maxDistance();
-                if (distSq < 9 || distSq > max * max) continue;
+                if (distSq < 16 || distSq > max * max) continue;
+                WrappedBlockState feet = viewer.compensatedWorld.getBlock((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+                WrappedBlockState head = viewer.compensatedWorld.getBlock((int) Math.floor(x), (int) Math.floor(y + 1), (int) Math.floor(z));
+                WrappedBlockState below = viewer.compensatedWorld.getBlock((int) Math.floor(x), (int) Math.floor(y - 1), (int) Math.floor(z));
+                if (feet == null || head == null || below == null) continue;
+                if (feet.getType().isBlocking() || head.getType().isBlocking()) continue;
+                String fn = String.valueOf(feet.getType().getName()).toUpperCase(java.util.Locale.ROOT);
+                String hn = String.valueOf(head.getType().getName()).toUpperCase(java.util.Locale.ROOT);
+                String bn = String.valueOf(below.getType().getName()).toUpperCase(java.util.Locale.ROOT);
+                if (fn.contains("WATER") || fn.contains("LAVA") || hn.contains("WATER") || hn.contains("LAVA")) continue;
+                if (bn.contains("WATER") || bn.contains("LAVA") || bn.contains("AIR") || bn.contains("SIGN") || bn.contains("TORCH")) continue;
                 FakePlayer fake = new FakePlayer(2_000_000_000 - Math.abs(r.nextInt(1_000_000)), UUID.randomUUID(), x, y, z, randomName());
                 if (!isFakeVisible(viewer, fake)) {
                     spawnFake(viewer, nativePlayer, fake);

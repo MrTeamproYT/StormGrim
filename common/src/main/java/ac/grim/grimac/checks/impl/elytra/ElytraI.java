@@ -26,10 +26,14 @@ public class ElytraI extends Check implements PacketReceiveListener, PostPredict
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
-        if (event.getPacketType() == PacketType.Play.Client.ENTITY_ACTION
-                && new WrapperPlayClientEntityAction(event).getAction() == WrapperPlayClientEntityAction.Action.START_FLYING_WITH_ELYTRA
-                && player.wasTouchingWater
-                && flag()) {
+        if (event.getPacketType() != PacketType.Play.Client.ENTITY_ACTION) return;
+        if (new WrapperPlayClientEntityAction(event).getAction() != WrapperPlayClientEntityAction.Action.START_FLYING_WITH_ELYTRA) return;
+        if (!player.wasTouchingWater) return;
+        if (player.inVehicle() || player.compensatedEntities.self.isDead) return;
+        if (player.getSetbackTeleportUtil().blockOffsets || player.packetStateData.lastPacketWasTeleport) return;
+        if (player.uncertaintyHandler.lastTeleportTicks.hasOccurredSince(5)) return;
+        if (!player.wasWasTouchingWater && player.uncertaintyHandler.lastTouchingWater.hasOccurredSince(5)) return;
+        if (flag()) {
             setback = true;
             if (shouldModifyPackets()) {
                 event.setCancelled(true);

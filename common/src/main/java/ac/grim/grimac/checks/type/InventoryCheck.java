@@ -20,9 +20,20 @@ public class InventoryCheck extends BlockPlaceCheck implements PacketReceiveList
     }
 
     @Override
+    protected void onFlag() {
+        player.blockInventoryInteractions();
+    }
+
+    @Override
     @MustBeInvokedByOverriders
     public void onPacketReceive(final PacketReceiveEvent event) {
         if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
+            if (System.currentTimeMillis() < player.inventoryInteractionBlockedUntil && shouldModifyPackets()) {
+                event.setCancelled(true);
+                player.onPacketCancel();
+                player.inventory.needResend = true;
+                return;
+            }
             // Disallow any clicks if inventory is closing
             if (closeTransaction != NONE && shouldModifyPackets()) {
                 event.setCancelled(true);

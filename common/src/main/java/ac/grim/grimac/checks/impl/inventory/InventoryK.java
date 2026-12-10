@@ -23,6 +23,7 @@ public class InventoryK extends InventoryCheck implements PostPredictionListener
     @Override
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
         if (!predictionComplete.isChecked()) return;
+        long now = System.currentTimeMillis();
         if (player.inventory.openWindowID == 0) {
             wasOpen = false;
             buffer = Math.max(0, buffer - 0.25);
@@ -31,7 +32,7 @@ public class InventoryK extends InventoryCheck implements PostPredictionListener
         }
 
         if (!wasOpen) {
-            openTime = System.currentTimeMillis();
+            openTime = now;
             wasOpen = true;
         }
 
@@ -39,26 +40,24 @@ public class InventoryK extends InventoryCheck implements PostPredictionListener
         if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
         if (player.serverOpenedInventoryThisTick) return;
-        if (System.currentTimeMillis() - player.joinTime < 5000) return;
+        if (now - player.joinTime < 5000) return;
         if (player.packetStateData.isSlowedByUsingItem()) return;
         if (player.wasTouchingWater || player.wasTouchingLava) return;
         if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming || player.isClimbing) return;
         if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null) return;
         if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10)) return;
         if (player.uncertaintyHandler.influencedByBouncyBlock()) return;
-        if (System.currentTimeMillis() - player.lastBlockPlaceUseItem < 150L) return;
-        if (System.currentTimeMillis() - openTime < 300) {
+        if (now - player.lastBlockPlaceUseItem < 80L) return;
+        if (now - openTime < 300) {
             buffer = Math.max(0, buffer - 0.25);
-            reward();
             return;
         }
         boolean airborne = !player.onGround || !player.lastOnGround;
         if (player.predictedVelocity.isJump() && player.lastOnGround) {
-            lastJumpTime = System.currentTimeMillis();
+            lastJumpTime = now;
         }
-        if (airborne && System.currentTimeMillis() - lastJumpTime < 500) {
-            buffer = Math.max(0, buffer - 0.25);
-            reward();
+        if (airborne && now - lastJumpTime < 500) {
+            buffer = Math.max(0, buffer - 0.1);
             return;
         }
 

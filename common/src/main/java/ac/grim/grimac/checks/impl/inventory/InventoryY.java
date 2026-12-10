@@ -41,6 +41,7 @@ public class InventoryY extends InventoryCheck implements PostPredictionListener
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
         if (!predictionComplete.isChecked()) return;
 
+        long now = System.currentTimeMillis();
         if (interactTicks > 0) interactTicks--;
         boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0;
         if (open) openTicks++;
@@ -54,14 +55,20 @@ public class InventoryY extends InventoryCheck implements PostPredictionListener
 
         if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
-        if (player.isFlying || player.wasFlying || player.isGliding || player.isSwimming) return;
+        if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
         if (player.wasTouchingWater || player.wasTouchingLava) return;
         if (player.isClimbing || player.riptideSpinAttackTicks >= 0) return;
         if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(5)) return;
         if (player.uncertaintyHandler.influencedByBouncyBlock()) return;
+        if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident()) return;
+        if (player.firstBreadKB != null || player.firstBreadExplosion != null) return;
+        if (player.packetStateData.isSlowedByUsingItem()) return;
+        if (now - player.lastBlockPlaceUseItem < 80L) return;
         if (player.getTransactionPing() > 250) return;
-        if (System.currentTimeMillis() - player.joinTime < 5000L) return;
+        if (now - player.joinTime < 5000L) return;
+        if (!player.onGround || !player.lastOnGround) return;
+        if (player.predictedVelocity.isJump()) return;
 
         double dx = player.x - player.lastX;
         double dz = player.z - player.lastZ;
@@ -72,7 +79,7 @@ public class InventoryY extends InventoryCheck implements PostPredictionListener
         }
 
         boolean serverOpenMove = open && openTicks > 3;
-        boolean silentInteractMove = interactTicks > 0;
+        boolean silentInteractMove = interactTicks > 0 && now - player.lastInventoryCloseAt > 300L;
         if (!serverOpenMove && !silentInteractMove) {
             buffer = Math.max(0, buffer - 0.1D);
             return;

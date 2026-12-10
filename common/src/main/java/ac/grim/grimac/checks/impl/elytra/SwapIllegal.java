@@ -8,8 +8,11 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
+import com.github.retrooper.packetevents.protocol.player.DiggingAction;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
+import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerDigging;
 
 import java.util.Locale;
 
@@ -25,6 +28,18 @@ public class SwapIllegal extends InventoryCheck {
     private int lastClickSlot = -1;
     private long lastClickAt;
     private WrapperPlayClientClickWindow.WindowClickType lastClickType;
+    private final long[] equipIntervals = new long[8];
+    private int equipIntervalIndex;
+    private int equipIntervalCount;
+    private long lastEquipAt;
+    private long lastMoveAt;
+    private long lastStopAt;
+    private int noStopMoveSamples;
+    private long lastElytraPickupAt;
+    private int lastElytraPickupSlot = -1;
+    private boolean digging;
+    private Vector3i diggingPos;
+    private long diggingStartMs;
 
     public SwapIllegal(GrimPlayer player) {
         super(player);
@@ -32,6 +47,19 @@ public class SwapIllegal extends InventoryCheck {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
+        if (event.getPacketType() == PacketType.Play.Client.PLAYER_DIGGING) {
+            WrapperPlayClientPlayerDigging dig = new WrapperPlayClientPlayerDigging(event);
+            DiggingAction action = dig.getAction();
+            if (action == DiggingAction.START_DIGGING) {
+                digging = true;
+                diggingPos = dig.getBlockPosition();
+                diggingStartMs = System.currentTimeMillis();
+            } else if (action == DiggingAction.CANCELLED_DIGGING || action == DiggingAction.FINISHED_DIGGING) {
+                digging = false;
+                diggingPos = null;
+            }
+            return;
+        }
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
 
         WrapperPlayClientClickWindow wrapper = new WrapperPlayClientClickWindow(event);
@@ -41,6 +69,21 @@ public class SwapIllegal extends InventoryCheck {
 
         long nowClick = System.currentTimeMillis();
         WrapperPlayClientClickWindow.WindowClickType clickTypeNow = wrapper.getWindowClickType();
+        double dx = player.x - player.lastX;
+        double dz = player.z - player.lastZ;
+        double horizontal = Math.hypot(dx, dz);
+        boolean movingNow = horizontal > 0.03D;
+        if (movingNow) {
+            noStopMoveSamples++;
+            lastMoveAt = nowClick;
+        } else {
+            if (nowClick - lastMoveAt > 250L) {
+                noStopMoveSamples = 0;
+                lastStopAt = nowClick;
+            } else {
+                noStopMoveSamples = Math.max(0, noStopMoveSamples - 1);
+            }
+        }
         boolean suspiciousOrder = false;
         long sinceLastClick = nowClick - lastClickAt;
         if (lastClickAt > 0 && sinceLastClick >= 0 && sinceLastClick <= 120L) {
@@ -98,49 +141,66 @@ public class SwapIllegal extends InventoryCheck {
             }
         }
         boolean armorSlot = slot >= 5 && slot <= 8;
-        boolean silentArmorEquip = false;
-        if (!player.hasInventoryOpen) {
-            if (clickType == WrapperPlayClientClickWindow.WindowClickType.QUICK_MOVE && slot >= 0) {
+        boolean armorEquipCandidate = false;
+        if (clickType == WrapperPlayClientClickWindow.WindowClickType.QUICK_MOVE && slot >= 0) {
+            try {
+                ItemStack clicked = player.inventory.menu.getSlot(slot).getItem();
+                if (clicked != null && isArmorItem(clicked)) {
+                    armorEquipCandidate = true;
+                }
+            } catch (Exception ignored) {
+            }
+        } else if (clickType == WrapperPlayClientClickWindow.WindowClickType.SWAP && armorSlot) {
+            int button = wrapper.getButton();
+            if (button >= 0 && button <= 8) {
                 try {
+                    ItemStack hotbar = player.inventory.menu.getSlot(36 + button).getItem();
+                    if (hotbar != null && isArmorItem(hotbar)) armorEquipCandidate = true;
+                } catch (Exception ignored) {
+                }
+            } else if (button == 40) {
+                try {
+                    ItemStack offhand = player.inventory.menu.getSlot(45).getItem();
+                    if (offhand != null && isArmorItem(offhand)) armorEquipCandidate = true;
+                } catch (Exception ignored) {
+                }
+            }
+        } else if (clickType == WrapperPlayClientClickWindow.WindowClickType.PICKUP || clickType == WrapperPlayClientClickWindow.WindowClickType.PICKUP_ALL) {
+            boolean sourceArmor = false;
+            try {
+                if (slot >= 0) {
                     ItemStack clicked = player.inventory.menu.getSlot(slot).getItem();
-                    if (clicked != null && isArmorItem(clicked)) {
-                        silentArmorEquip = true;
-                    }
-                } catch (Exception ignored) {
+                    sourceArmor = clicked != null && isArmorItem(clicked);
                 }
-            } else if (clickType == WrapperPlayClientClickWindow.WindowClickType.SWAP && armorSlot) {
-                int button = wrapper.getButton();
-                if (button >= 0 && button <= 8) {
-                    try {
-                        ItemStack hotbar = player.inventory.menu.getSlot(36 + button).getItem();
-                        if (hotbar != null && isArmorItem(hotbar)) silentArmorEquip = true;
-                    } catch (Exception ignored) {
-                    }
-                } else if (button == 40) {
-                    try {
-                        ItemStack offhand = player.inventory.menu.getSlot(45).getItem();
-                        if (offhand != null && isArmorItem(offhand)) silentArmorEquip = true;
-                    } catch (Exception ignored) {
-                    }
-                }
-            } else if (clickType == WrapperPlayClientClickWindow.WindowClickType.PICKUP || clickType == WrapperPlayClientClickWindow.WindowClickType.PICKUP_ALL) {
-                boolean sourceArmor = false;
-                try {
-                    if (slot >= 0) {
-                        ItemStack clicked = player.inventory.menu.getSlot(slot).getItem();
-                        sourceArmor = clicked != null && isArmorItem(clicked);
-                    }
-                } catch (Exception ignored) {
-                }
-                if (armorSlot || sourceArmor) {
-                    if ((carried != null && isArmorItem(carried)) || sourceArmor || isArmorSlotItem(slot)) {
-                        silentArmorEquip = true;
-                    }
+            } catch (Exception ignored) {
+            }
+            if (armorSlot || sourceArmor) {
+                if ((carried != null && isArmorItem(carried)) || sourceArmor || isArmorSlotItem(slot)) {
+                    armorEquipCandidate = true;
                 }
             }
         }
+        boolean silentArmorEquip = armorEquipCandidate && !player.hasInventoryOpen;
 
-        if (!directChestClick && !quickMoveElytraEquip && !hotbarSwapElytra && !suspiciousChestOrder && !silentArmorEquip) return;
+        boolean recentElytraPickup = lastElytraPickupAt > 0 && (nowClick - lastElytraPickupAt) <= 700L && lastElytraPickupSlot != slot;
+        if (!directChestClick && !quickMoveElytraEquip && !hotbarSwapElytra && !suspiciousChestOrder && !armorEquipCandidate) {
+            if (clickType == WrapperPlayClientClickWindow.WindowClickType.PICKUP || clickType == WrapperPlayClientClickWindow.WindowClickType.PICKUP_ALL) {
+                try {
+                    ItemStack clicked = slot >= 0 ? player.inventory.menu.getSlot(slot).getItem() : null;
+                    boolean clickedElytra = clicked != null && clicked.getType() == ItemTypes.ELYTRA;
+                    boolean carriedElytra = carried != null && carried.getType() == ItemTypes.ELYTRA;
+                    if (clickedElytra || carriedElytra) {
+                        lastElytraPickupAt = nowClick;
+                        lastElytraPickupSlot = slot;
+                        times[index] = nowClick;
+                        index = (index + 1) % SIZE;
+                        if (count < SIZE) count++;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            return;
+        }
 
         long now = System.currentTimeMillis();
         times[index] = now;
@@ -156,17 +216,6 @@ public class SwapIllegal extends InventoryCheck {
         }
 
         boolean airborne = player.isGliding || player.wasGliding || !player.onGround || player.fallDistance > 0.0F;
-        boolean illegal = false;
-        String reason = "";
-
-        if (airborne) {
-            illegal = true;
-            reason = "airborne";
-        } else if (recent400 >= 2 || recent1500 >= 3) {
-            illegal = true;
-            reason = "rapid";
-        }
-
         boolean equipAction = (quickMoveElytraEquip || hotbarSwapElytra || (directChestClick && (carriedIsElytra || chestIsElytra)) || suspiciousChestOrder);
         boolean elytraSilentEquip = silentArmorEquip && (carriedIsElytra || chestIsElytra);
         if (!elytraSilentEquip && silentArmorEquip) {
@@ -178,14 +227,108 @@ public class SwapIllegal extends InventoryCheck {
             } catch (Exception ignored) {
             }
         }
+
+        boolean armorEquipAction = equipAction || armorEquipCandidate;
+        long interval = lastEquipAt > 0 ? now - lastEquipAt : -1L;
+        if (armorEquipAction) {
+            if (interval > 0 && interval < 5000L) {
+                equipIntervals[equipIntervalIndex] = interval;
+                equipIntervalIndex = (equipIntervalIndex + 1) % equipIntervals.length;
+                if (equipIntervalCount < equipIntervals.length) equipIntervalCount++;
+            }
+            lastEquipAt = now;
+        }
+
+        double mean = 0.0;
+        double sd = 0.0;
+        if (equipIntervalCount >= 3) {
+            for (int i = 0; i < equipIntervalCount; i++) mean += equipIntervals[i];
+            mean /= equipIntervalCount;
+            double variance = 0.0;
+            for (int i = 0; i < equipIntervalCount; i++) {
+                double d = equipIntervals[i] - mean;
+                variance += d * d;
+            }
+            sd = Math.sqrt(variance / equipIntervalCount);
+        }
+
+        boolean inventoryMoving = player.hasInventoryOpen && movingNow && noStopMoveSamples >= 2;
+        boolean sprintNoStopSwap = movingNow && player.isSprinting && noStopMoveSamples >= 2 && armorEquipAction;
+        boolean noStopInventorySwap = player.hasInventoryOpen && movingNow && noStopMoveSamples >= 3 && armorEquipAction;
+        boolean inhumanFast = interval > 0 && interval < 120L && armorEquipAction && movingNow;
+        boolean inhumanVeryFast = interval > 0 && interval < 60L && armorEquipAction;
+        boolean inhumanConsistent = equipIntervalCount >= 4 && mean > 0 && mean < 450.0 && sd < 45.0 && armorEquipAction;
+        boolean perfectTiming = equipIntervalCount >= 3 && interval > 0 && interval < 200L && sd < 20.0 && armorEquipAction;
+        boolean noPauseLong = armorEquipAction && movingNow && lastStopAt > 0 && (now - lastStopAt) > 1500L;
+        boolean inventoryNoPause = armorEquipAction && player.hasInventoryOpen && movingNow && lastStopAt > 0 && (now - lastStopAt) > 800L;
+        boolean recentPickupSequence = recentElytraPickup && (directChestClick || quickMoveElytraEquip || hotbarSwapElytra || silentArmorEquip || suspiciousChestOrder);
+        boolean fastPickupSequence = recentPickupSequence && lastElytraPickupAt > 0 && (nowClick - lastElytraPickupAt) <= 250L;
+        if (recentPickupSequence) {
+            lastElytraPickupAt = 0L;
+            lastElytraPickupSlot = -1;
+        }
+        boolean diggingWhileSwap = digging && armorEquipAction && diggingPos != null && (nowClick - diggingStartMs) <= 5000L;
+
+        boolean illegal = false;
+        String reason = "";
+
+        if (airborne) {
+            illegal = true;
+            reason = "airborne";
+        } else if (recent400 >= 2 || recent1500 >= 3) {
+            illegal = true;
+            reason = "rapid";
+        }
+
         if (equipAction || elytraSilentEquip) {
             player.lastElytraEquipAt = System.currentTimeMillis();
         }
         if (!illegal) {
-            if (equipAction || silentArmorEquip) {
-                boolean strong = airborne || quickMoveElytraEquip || hotbarSwapElytra || suspiciousChestOrder || silentArmorEquip;
-                buffer += strong ? 2.0 : 0.75;
-                reason = airborne ? "airborne" : (suspiciousChestOrder ? "order" : (silentArmorEquip ? "silent-armor" : (quickMoveElytraEquip ? "quick-move" : (hotbarSwapElytra ? "hotbar-swap" : "equip"))));
+            if (armorEquipAction) {
+                boolean calmInventoryEquip = player.hasInventoryOpen && !movingNow && !player.isSprinting && !airborne && !noPauseLong;
+                boolean strongContext = airborne || suspiciousChestOrder || silentArmorEquip
+                        || noStopInventorySwap || sprintNoStopSwap || inhumanConsistent || perfectTiming
+                        || inventoryNoPause || inhumanVeryFast || inhumanFast || inventoryMoving
+                        || diggingWhileSwap
+                        || (fastPickupSequence && !calmInventoryEquip && (!player.hasInventoryOpen || movingNow || player.isSprinting));
+                boolean strong = strongContext;
+                if (!strong && calmInventoryEquip && !recentPickupSequence && !suspiciousChestOrder) {
+                    buffer = Math.max(0, buffer - 0.25);
+                    reward();
+                    return;
+                }
+                double gain = 0.75;
+                if (silentArmorEquip) gain = 2.0;
+                if (suspiciousChestOrder) gain = Math.max(gain, 2.0);
+                if (quickMoveElytraEquip || hotbarSwapElytra) gain = Math.max(gain, 1.25);
+                if (recentPickupSequence && !calmInventoryEquip) gain += 0.5;
+                if (fastPickupSequence && !calmInventoryEquip) gain += 0.75;
+                if (diggingWhileSwap) gain += 1.5;
+                if (inventoryMoving) gain += 0.75;
+                if (noStopInventorySwap) gain += 1.25;
+                if (sprintNoStopSwap) gain += 0.75;
+                if (inhumanFast) gain += 0.75;
+                if (inhumanVeryFast) gain += 1.0;
+                if (inhumanConsistent) gain += 1.5;
+                if (perfectTiming) gain += 1.25;
+                if (noPauseLong) gain += 0.5;
+                if (inventoryNoPause) gain += 1.0;
+                if (movingNow && player.hasInventoryOpen) gain += 0.25;
+                if (player.isSprinting && armorEquipAction) gain += 0.25;
+                buffer += gain;
+                reason = airborne ? "airborne"
+                        : (suspiciousChestOrder ? "order"
+                        : (silentArmorEquip ? "silent-armor"
+                        : (diggingWhileSwap ? "digging"
+                        : (noStopInventorySwap ? "no-stop"
+                        : (inventoryNoPause ? "no-pause"
+                        : (inhumanConsistent ? "consistent"
+                        : (perfectTiming ? "perfect"
+                        : (inhumanVeryFast ? "very-fast"
+                        : (inhumanFast ? "fast"
+                        : (fastPickupSequence ? "fast-seq"
+                        : (quickMoveElytraEquip ? "quick-move"
+                        : (hotbarSwapElytra ? "hotbar-swap" : "equip"))))))))))));
                 if (buffer > 1.5 || strong) {
                     illegal = true;
                 } else {
@@ -202,15 +345,29 @@ public class SwapIllegal extends InventoryCheck {
         }
 
         if (illegal) {
-            boolean alerted = flagAndAlert("reason=" + reason + " swaps1500=" + recent1500 + " swaps400=" + recent400 + " gliding=" + player.isGliding + " ground=" + player.onGround);
+            boolean alerted = flagAndAlert("reason=" + reason
+                    + " swaps1500=" + recent1500
+                    + " swaps400=" + recent400
+                    + " gliding=" + player.isGliding
+                    + " ground=" + player.onGround
+                    + " sprint=" + player.isSprinting
+                    + " moving=" + movingNow
+                    + " noStop=" + noStopMoveSamples
+                    + " inv=" + player.hasInventoryOpen
+                    + " seq=" + recentPickupSequence
+                    + " digging=" + diggingWhileSwap
+                    + " interval=" + interval
+                    + " mean=" + (long) mean
+                    + " sd=" + (long) sd
+                    + " buf=" + String.format(Locale.ROOT, "%.2f", buffer));
             if (shouldModifyPackets()) {
                 event.setCancelled(true);
                 player.onPacketCancel();
                 player.inventory.needResend = true;
+                closeInventory();
             }
-            player.elytraBlockedUntil = System.currentTimeMillis() + 1000L;
-            player.isGliding = false;
-            player.wasGliding = false;
+            player.blockInventoryInteractions();
+            player.dropElytraFromChestplate();
             if (!alerted) {
                 reward();
             }

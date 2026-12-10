@@ -267,7 +267,6 @@ public final class MlManager {
         if (recording != null) {
             recording.active = false;
         }
-        states.remove(uuid);
         MlMenuManager.INSTANCE.onQuit(uuid);
     }
 

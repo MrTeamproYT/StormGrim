@@ -31,6 +31,8 @@ ext["git_branch"] = VersionUtil.getGitBranch(project, true)
 ext["git_commit"] = VersionUtil.getGitCommitHash(project, true)
 ext["git_org"] = System.getenv("GRIM_GIT_ORG") ?: VersionUtil.getGitUser(project)
 ext["git_repo"] = System.getenv("GRIM_GIT_REPO") ?: "StormGrim"
+ext["baseVersion"] = baseVersion
+ext["stormgrimVersion"] = computedBaseVersion
 
 println("Build configuration:")
 println("    shadePE            = ${BuildConfig.shadePE}")

@@ -54,39 +54,39 @@ public class AutoSwapC extends Check implements PacketReceiveListener, PacketSen
             if (click.getWindowClickType() == WrapperPlayClientClickWindow.WindowClickType.SWAP
                     && click.getButton() == 40
                     && click.getWindowId() == 0) {
-
-                if (clickCountThisSession == 1) {
-                    pendingSwapSlot = click.getSlot();
-
-                    if (violations > 0 && shouldModifyPackets()) {
-                        event.setCancelled(true);
-                        player.onPacketCancel();
-                        player.inventory.needResend = true;
-                    }
-                } else {
-                    pendingSwapSlot = -1;
+                pendingSwapSlot = click.getSlot();
+                if (clickCountThisSession <= 2 && violations > 0 && shouldModifyPackets()) {
+                    event.setCancelled(true);
+                    player.onPacketCancel();
+                    player.inventory.needResend = true;
                 }
-            } else {
-                pendingSwapSlot = -1;
             }
             return;
         }
 
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-            if (pendingSwapSlot != -1 && clickCountThisSession == 1 && flyingTicksInSession == 0) {
+            if (pendingSwapSlot != -1 && clickCountThisSession <= 3 && flyingTicksInSession <= 1) {
                 boolean clientWasSkippingTicks = player.canSkipTicks()
                         && (System.currentTimeMillis() - lastTickTimestamp) > 80;
 
-                buffer += clientWasSkippingTicks ? 0.5 : 1.0;
+                double gain = clientWasSkippingTicks ? 0.5 : 1.0;
+                if (clickCountThisSession == 1 && flyingTicksInSession == 0) gain += 0.5;
+                buffer += gain;
 
                 if (buffer >= 4.0) {
                     if (debug) {
                         ac.grim.grimac.utils.anticheat.LogUtil.info("[AutoSwapC] " + player.user.getName()
                                 + " isolated SWAP+CLOSE, slot=" + pendingSwapSlot
+                                + " clicks=" + clickCountThisSession
+                                + " flyings=" + flyingTicksInSession
                                 + " buffer=" + buffer + " skipping=" + clientWasSkippingTicks);
                     }
 
-                    flagAndAlert("slot=" + pendingSwapSlot);
+                    if (flagAndAlert("slot=" + pendingSwapSlot + " clicks=" + clickCountThisSession + " flyings=" + flyingTicksInSession)) {
+                        if (shouldModifyPackets()) {
+                            player.inventory.needResend = true;
+                        }
+                    }
                 }
             } else {
                 buffer = Math.max(0, buffer - 0.5);

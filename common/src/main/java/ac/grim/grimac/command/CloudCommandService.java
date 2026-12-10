@@ -68,6 +68,8 @@ public class CloudCommandService implements CommandService {
         new GrimList().register(commandManager, commandArguments);
         new GrimTestWebhook().register(commandManager, commandArguments);
         new GrimLogger().register(commandManager, commandArguments);
+        new GrimPunish().register(commandManager, commandArguments);
+        new GrimPlayerDebug().register(commandManager, commandArguments);
 
         final RequirementPostprocessor<Sender, SenderRequirement>
                 senderRequirementPostprocessor = RequirementPostprocessor.of(

@@ -89,6 +89,7 @@ public class InventoryP extends InventoryCheck implements PostPredictionListener
     @Override
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
         if (!predictionComplete.isChecked()) return;
+        long now = System.currentTimeMillis();
         if (!inventoryOpen && player.inventory.openWindowID == 0) {
             buffer = Math.max(0, buffer - 0.25);
             reward();
@@ -97,7 +98,7 @@ public class InventoryP extends InventoryCheck implements PostPredictionListener
         if (player.inventory.openWindowID != 0 || inventoryOpen) {
             if (!inventoryOpen) {
                 inventoryOpen = true;
-                inventoryOpenTime = System.currentTimeMillis();
+                inventoryOpenTime = player.hasInventoryOpen ? player.lastInventoryOpen : now;
             }
         }
         if (!inventoryOpen) {
@@ -109,14 +110,14 @@ public class InventoryP extends InventoryCheck implements PostPredictionListener
         if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
         if (player.serverOpenedInventoryThisTick) return;
-        if (System.currentTimeMillis() - player.joinTime < 5000) return;
+        if (now - player.joinTime < 5000) return;
         if (player.packetStateData.isSlowedByUsingItem()) return;
         if (player.wasTouchingWater || player.wasTouchingLava) return;
         if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming || player.isClimbing) return;
         if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null) return;
         if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10)) return;
         if (player.uncertaintyHandler.influencedByBouncyBlock()) return;
-        if (System.currentTimeMillis() - inventoryOpenTime < 300) return;
+        if (now - inventoryOpenTime < 300) return;
         boolean airborne = !player.onGround || !player.lastOnGround;
         if (player.predictedVelocity.isJump() && player.lastOnGround) {
             lastJumpTime = System.currentTimeMillis();

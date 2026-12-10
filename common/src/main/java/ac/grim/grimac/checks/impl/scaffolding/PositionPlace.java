@@ -6,6 +6,8 @@ import ac.grim.grimac.checks.type.BlockPlaceListener;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.BlockPlace;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
+import ac.grim.grimac.utils.math.Vector3dm;
+import ac.grim.grimac.utils.nmsutil.ReachUtils;
 import com.github.retrooper.packetevents.protocol.world.states.type.StateTypes;
 
 @CheckData(name = "PositionPlace", stableKey = "grim.scaffolding.position_place", description = "Placed a block against a hidden face")
@@ -57,8 +59,28 @@ public class PositionPlace extends BlockPlaceCheck implements BlockPlaceListener
             default -> false;
         };
 
+        if (!flag) {
+            flag = !canRaytraceHitBlock(combined, minEyeHeight, maxEyeHeight, movementThreshold);
+        }
+
         if (flag && flag() && shouldModifyPackets() && shouldCancel()) {
             place.resync();
         }
+    }
+
+    private boolean canRaytraceHitBlock(SimpleCollisionBox combined, double minEyeHeight, double maxEyeHeight, double movementThreshold) {
+        SimpleCollisionBox target = combined.copy().expand(0.1 + Math.min(0.1, movementThreshold));
+        double[] eyeHeights = new double[]{minEyeHeight, maxEyeHeight, (minEyeHeight + maxEyeHeight) * 0.5};
+        for (Vector3dm look : ReachUtils.getPossibleLookDirs(player)) {
+            double endX = player.x + look.getX() * 7.0;
+            double endYBase = player.y + look.getY() * 7.0;
+            double endZ = player.z + look.getZ() * 7.0;
+            for (double eye : eyeHeights) {
+                if (ReachUtils.calculateIntercept(target, player.x, player.y + eye, player.z, endX, endYBase + eye, endZ).first() != null) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

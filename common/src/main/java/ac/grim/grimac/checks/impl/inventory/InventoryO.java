@@ -20,6 +20,7 @@ public class InventoryO extends InventoryCheck implements RotationListener {
 
     @Override
     public void process(final RotationUpdate rotationUpdate) {
+        long now = System.currentTimeMillis();
         boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0;
         if (!open) {
             wasOpen = false;
@@ -27,14 +28,14 @@ public class InventoryO extends InventoryCheck implements RotationListener {
             return;
         }
         if (!wasOpen) {
-            openTime = System.currentTimeMillis();
+            openTime = player.hasInventoryOpen ? player.lastInventoryOpen : now;
             wasOpen = true;
             score = 0;
-            windowStart = System.currentTimeMillis();
+            windowStart = now;
         }
         if (player.serverOpenedInventoryThisTick) return;
-        if (System.currentTimeMillis() - openTime < 300) return;
-        if (System.currentTimeMillis() - player.joinTime < 5000) return;
+        if (now - openTime < 300) return;
+        if (now - player.joinTime < 5000) return;
         if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
@@ -43,8 +44,6 @@ public class InventoryO extends InventoryCheck implements RotationListener {
 
         double delta = rotationUpdate.deltaYawABS() + rotationUpdate.deltaPitchABS();
         if (delta < 0.05) return;
-
-        long now = System.currentTimeMillis();
         if (now - windowStart > 400) {
             score = 0;
             windowStart = now;

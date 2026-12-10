@@ -33,7 +33,7 @@ public class AutoTotemB extends Check implements PacketReceiveListener, PacketSe
 
     @Override
     public void onReload(ConfigManager config) {
-        minSamples = config.getIntElse("AutoTotem.b.min-samples", 3);
+        minSamples = config.getIntElse("AutoTotem.b.min-samples", 1);
         maxSD = config.getDoubleElse("AutoTotem.b.max-sd", 50.0);
         maxMean = config.getIntElse("AutoTotem.b.max-mean", 500);
         debug = config.getBooleanElse("AutoTotem.b.debug", false);
@@ -105,13 +105,17 @@ public class AutoTotemB extends Check implements PacketReceiveListener, PacketSe
                     + "ms samples=" + intervals.size());
         }
 
-        if (intervals.size() < Math.max(minSamples, 3)) return;
+        if (intervals.size() < Math.max(minSamples, 1)) return;
 
         if (sd < maxSD && mean < maxMean) {
-            if (++buffer > 1) {
-                if (flagAndAlert("sd=" + String.format("%.1f", sd) + "ms mean=" + String.format("%.0f", mean) + "ms") && shouldModifyPackets()) {
-                    event.setCancelled(true);
-                    player.onPacketCancel();
+            if (++buffer > 0) {
+                if (flagAndAlert("sd=" + String.format("%.1f", sd) + "ms mean=" + String.format("%.0f", mean) + "ms")) {
+                    if (shouldModifyPackets()) {
+                        event.setCancelled(true);
+                        player.onPacketCancel();
+                        player.inventory.needResend = true;
+                    }
+                    player.blockInventoryInteractions();
                 }
             }
         } else {

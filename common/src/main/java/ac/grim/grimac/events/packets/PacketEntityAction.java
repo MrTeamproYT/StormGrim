@@ -55,15 +55,7 @@ public class PacketEntityAction extends PacketListenerAbstract {
 
                     long sinceEquip = System.currentTimeMillis() - player.lastElytraEquipAt;
                     if (sinceEquip >= 0 && sinceEquip < 1500L && !player.inVehicle()) {
-                        player.elytraBlockedUntil = System.currentTimeMillis() + 1000L;
-                        player.getSetbackTeleportUtil().executeNonSimulatingForceResync();
-                        player.resyncGlidingState();
-                        event.setCancelled(true);
-                        player.onPacketCancel();
-                        return;
-                    }
-
-                    if (System.currentTimeMillis() < player.elytraBlockedUntil) {
+                        player.dropElytraFromChestplate();
                         player.getSetbackTeleportUtil().executeNonSimulatingForceResync();
                         player.resyncGlidingState();
                         event.setCancelled(true);

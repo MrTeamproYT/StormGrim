@@ -28,6 +28,9 @@ public class InventoryS extends InventoryCheck implements PostPredictionListener
         }
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
         if (!player.hasInventoryOpen || player.inVehicle()) return;
+        if (player.gamemode == com.github.retrooper.packetevents.protocol.player.GameMode.CREATIVE
+                || player.gamemode == com.github.retrooper.packetevents.protocol.player.GameMode.SPECTATOR) return;
+        if (player.compensatedEntities.self.isDead) return;
 
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
         WrapperPlayClientClickWindow.WindowClickType type = click.getWindowClickType();

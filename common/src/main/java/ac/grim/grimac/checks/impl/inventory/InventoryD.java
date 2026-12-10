@@ -67,7 +67,10 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
         if (!predictionComplete.isChecked()) return;
 
-        if (!player.hasInventoryOpen) {
+        long now = System.currentTimeMillis();
+        boolean inventoryContext = player.hasInventoryOpen;
+
+        if (!inventoryContext) {
             wasInventoryOpen = false;
             horseJumpVerbose = 0;
             buffer = Math.max(0, buffer - 0.25);
@@ -76,7 +79,7 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
         }
 
         if (!wasInventoryOpen) {
-            inventoryOpenTime = System.currentTimeMillis();
+            inventoryOpenTime = player.hasInventoryOpen ? player.lastInventoryOpen : now;
             wasInventoryOpen = true;
         }
 
@@ -90,25 +93,23 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
                 player.firstBreadKB != null || player.firstBreadExplosion != null ||
                 player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10) ||
                 player.uncertaintyHandler.influencedByBouncyBlock() ||
-                System.currentTimeMillis() - player.lastBlockPlaceUseItem < 150L ||
-                System.currentTimeMillis() - player.joinTime < 3000) {
+                now - player.lastBlockPlaceUseItem < 80L ||
+                now - player.joinTime < 3000) {
             buffer = Math.max(0, buffer - 0.25);
             return;
         }
 
-        if (System.currentTimeMillis() - inventoryOpenTime < openGraceMs) {
+        if (now - inventoryOpenTime < openGraceMs) {
             buffer = Math.max(0, buffer - 0.25);
-            reward();
             return;
         }
 
         boolean airborne = !player.onGround || !player.lastOnGround;
         if (player.predictedVelocity.isJump() && player.lastOnGround) {
-            lastJumpTime = System.currentTimeMillis();
+            lastJumpTime = now;
         }
-        if (airborne && System.currentTimeMillis() - lastJumpTime < jumpGraceMs) {
-            buffer = Math.max(0, buffer - 0.25);
-            reward();
+        if (airborne && now - lastJumpTime < jumpGraceMs) {
+            buffer = Math.max(0, buffer - 0.1);
             return;
         }
 

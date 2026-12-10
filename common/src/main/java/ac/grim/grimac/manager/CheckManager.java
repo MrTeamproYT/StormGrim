@@ -6,6 +6,9 @@ import ac.grim.grimac.api.AbstractProcessor;
 import ac.grim.grimac.api.common.BasicReloadable;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.debug.HitboxDebugHandler;
+import ac.grim.grimac.checks.impl.aim.AimA;
+import ac.grim.grimac.checks.impl.aim.AimB;
+import ac.grim.grimac.checks.impl.aim.AimC;
 import ac.grim.grimac.checks.impl.aim.AimConstant;
 import ac.grim.grimac.checks.impl.aim.AimDuplicateLook;
 import ac.grim.grimac.checks.impl.aim.AimLinear;
@@ -229,6 +232,9 @@ public class CheckManager implements BasicReloadable {
                 .put(CompensatedCooldown.class, new CompensatedCooldown(player))
                 .put(AimProcessor.class, new AimProcessor(player))
                 .put(AimModulo360.class, new AimModulo360(player))
+                .put(AimA.class, new AimA(player))
+                .put(AimB.class, new AimB(player))
+                .put(AimC.class, new AimC(player))
                 .put(AimConstant.class, new AimConstant(player))
                 .put(AimLinear.class, new AimLinear(player))
                 .put(AimDuplicateLook.class, new AimDuplicateLook(player))
@@ -240,6 +246,9 @@ public class CheckManager implements BasicReloadable {
                 .put(BehaviorB.class, new BehaviorB(player))
                 .put(AuraSnapBack.class, new AuraSnapBack(player))
                 .put(AuraPostSnap.class, new AuraPostSnap(player))
+                .put(AuraA.class, new AuraA(player))
+                .put(AuraB.class, new AuraB(player))
+                .put(AuraC.class, new AuraC(player))
                 .put(AutoClickerL.class, new AutoClickerL(player))
                 .put(AutoMace.class, new AutoMace(player))
                 .put(AuraNoSwing.class, new AuraNoSwing(player))
@@ -320,6 +329,9 @@ public class CheckManager implements BasicReloadable {
                 .put(ScaffoldDirection.class, new ScaffoldDirection(player))
                 .put(ScaffoldSync.class, new ScaffoldSync(player))
                 .put(ScaffoldRatio.class, new ScaffoldRatio(player))
+                .put(ScaffoldA.class, new ScaffoldA(player))
+                .put(ScaffoldB.class, new ScaffoldB(player))
+                .put(IllegalInteract.class, new IllegalInteract(player))
                 .put(GhostBlockMitigation.class, new GhostBlockMitigation(player))
                 .put(InventoryC.class, new InventoryC(player))
                 .put(InventoryD.class, new InventoryD(player))
@@ -332,6 +344,7 @@ public class CheckManager implements BasicReloadable {
                 .put(InventoryS.class, new InventoryS(player))
                 .put(InventoryPatternA.class, new InventoryPatternA(player))
                 .put(InventoryM.class, new InventoryM(player))
+                .put(ChestStealer.class, new ChestStealer(player))
 
                 .put(Timer.class, new Timer(player))
                 .put(TickTimer.class, new TickTimer(player))

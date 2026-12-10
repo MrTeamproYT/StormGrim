@@ -18,6 +18,8 @@ public class AntiPushA extends Check implements PostPredictionListener {
     private int overlapTicks;
     private double lastOverlap;
     private int noSeparationTicks;
+    private int deepOverlapTicks;
+    private int centerLockTicks;
 
     public AntiPushA(GrimPlayer player) {
         super(player);
@@ -70,6 +72,7 @@ public class AntiPushA extends Check implements PostPredictionListener {
         }
         int collisions = 0;
         double maxOverlap = 0.0;
+        double minCenterDist = Double.MAX_VALUE;
         for (PacketEntity entity : player.compensatedEntities.entityMap.values()) {
             if (!entity.isPushable()) continue;
             if (entity.isBoat) continue;
@@ -82,6 +85,13 @@ public class AntiPushA extends Check implements PostPredictionListener {
             double overlapZ = Math.min(self.maxZ, box.maxZ) - Math.max(self.minZ, box.minZ);
             if (overlapX <= 0.03 || overlapZ <= 0.03) continue;
             maxOverlap = Math.max(maxOverlap, Math.min(overlapX, overlapZ));
+            double selfCenterX = (self.minX + self.maxX) * 0.5;
+            double selfCenterZ = (self.minZ + self.maxZ) * 0.5;
+            double otherCenterX = (box.minX + box.maxX) * 0.5;
+            double otherCenterZ = (box.minZ + box.maxZ) * 0.5;
+            double cdx = selfCenterX - otherCenterX;
+            double cdz = selfCenterZ - otherCenterZ;
+            minCenterDist = Math.min(minCenterDist, Math.sqrt(cdx * cdx + cdz * cdz));
             collisions++;
         }
 
@@ -96,6 +106,8 @@ public class AntiPushA extends Check implements PostPredictionListener {
         } else {
             noSeparationTicks = Math.max(0, noSeparationTicks - 1);
         }
+        if (maxOverlap >= 0.18) deepOverlapTicks++; else deepOverlapTicks = Math.max(0, deepOverlapTicks - 1);
+        if (minCenterDist < 0.35) centerLockTicks++; else centerLockTicks = Math.max(0, centerLockTicks - 1);
         lastOverlap = maxOverlap;
 
         double dx = player.x - player.lastX;
@@ -106,9 +118,12 @@ public class AntiPushA extends Check implements PostPredictionListener {
         boolean sprinting = player.isSprinting;
         boolean jumping = !player.onGround || !player.lastOnGround;
         boolean sneaking = player.isSneaking;
+        boolean still = horizontalSq < 0.0001;
 
         int requiredTicks = moving ? 10 : 16;
-        if (overlapTicks < requiredTicks || noSeparationTicks < requiredTicks - 2) return;
+        if (collisions > 1) requiredTicks -= 2;
+        if (deepOverlapTicks >= 6) requiredTicks -= 1;
+        if (overlapTicks < requiredTicks || noSeparationTicks < Math.max(6, requiredTicks - 2)) return;
 
         double speedWeight = 0.0;
         if (moving) {
@@ -119,9 +134,19 @@ public class AntiPushA extends Check implements PostPredictionListener {
             if (horizontal >= normal + 0.05) speedWeight += 0.15;
         }
 
-        buffer += (moving ? 0.40 : 0.30) + Math.min(0.35, maxOverlap * 0.4) + speedWeight;
+        double weight = (moving ? 0.40 : 0.30) + Math.min(0.35, maxOverlap * 0.4) + speedWeight;
+        if (collisions > 1) weight += 0.20 + Math.min(0.20, (collisions - 1) * 0.10);
+        if (deepOverlapTicks >= 6) weight += 0.15;
+        if (centerLockTicks >= 6 && moving) weight += 0.20;
+        if (still && deepOverlapTicks >= 8) weight += 0.20;
+        if (jumping && still && overlapTicks >= 8) weight += 0.10;
+        if (sprinting && moving && noSeparationTicks >= 10) weight += 0.10;
+
+        buffer += weight;
         if (buffer > 10.0) {
-            if (flagAndAlert("ticks=" + overlapTicks + " overlap=" + fmt(maxOverlap) + " c=" + collisions + " spd=" + fmt(horizontal) + " spr=" + sprinting + " jump=" + jumping + " snk=" + sneaking)) {
+            if (flagAndAlert("ticks=" + overlapTicks + " sep=" + noSeparationTicks + " deep=" + deepOverlapTicks + " center=" + centerLockTicks
+                    + " overlap=" + fmt(maxOverlap) + " c=" + collisions + " cd=" + fmt(minCenterDist) + " spd=" + fmt(horizontal)
+                    + " spr=" + sprinting + " jump=" + jumping + " snk=" + sneaking)) {
                 setbackIfAboveSetbackVL();
                 buffer = 4.0;
             } else {

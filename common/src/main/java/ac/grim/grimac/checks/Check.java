@@ -156,6 +156,9 @@ public class Check extends GrimProcessor implements AbstractCheck {
         return flagWithSetback("");
     }
 
+    protected void onFlag() {
+    }
+
     private boolean recordFlag(@NotNull Supplier<String> verbose) {
         if (!configEnabled || player.disableGrim || (experimental && !player.isExperimentalChecks() && !experimentalOverride) || exemptPermission)
             return false; // Avoid calling event if disabled
@@ -165,6 +168,7 @@ public class Check extends GrimProcessor implements AbstractCheck {
         player.punishmentManager.handleViolation(this);
         lastViolationTime = System.currentTimeMillis();
         player.onFlag(this);
+        onFlag();
         violations++;
         String verboseWithoutGl = verbose.get().replaceAll(" /gl .*", "");
         GrimAPI.INSTANCE.getDataStoreLifecycle().liveWriteHooks()
@@ -184,6 +188,7 @@ public class Check extends GrimProcessor implements AbstractCheck {
         player.punishmentManager.handleViolation(this);
         lastViolationTime = System.currentTimeMillis();
         player.onFlag(this);
+        onFlag();
         violations++;
         GrimAPI.INSTANCE.getDataStoreLifecycle().liveWriteHooks()
                 .recordFlagDataFromCheck(player, this, violations, verboseData);

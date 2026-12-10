@@ -20,6 +20,7 @@ public class InventoryQ extends InventoryCheck implements PostPredictionListener
     @Override
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
         if (!predictionComplete.isChecked()) return;
+        long now = System.currentTimeMillis();
         boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0;
         if (!open) {
             wasOpen = false;
@@ -28,13 +29,13 @@ public class InventoryQ extends InventoryCheck implements PostPredictionListener
             return;
         }
         if (!wasOpen) {
-            openTime = System.currentTimeMillis();
+            openTime = player.hasInventoryOpen ? player.lastInventoryOpen : now;
             wasOpen = true;
             ticks = 0;
         }
         if (player.serverOpenedInventoryThisTick) return;
-        if (System.currentTimeMillis() - openTime < 300) return;
-        if (System.currentTimeMillis() - player.joinTime < 5000) return;
+        if (now - openTime < 300) return;
+        if (now - player.joinTime < 5000) return;
         if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;

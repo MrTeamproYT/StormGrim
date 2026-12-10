@@ -1,6 +1,8 @@
 <div align="center">
   <h1>StormGrim</h1>
   <p><b>A Grim-based anticheat fork focused on Paper 1.16.5 (with 1.21.x compatibility work)</b></p>
+  <p>Fully async, multithreaded, predictive, open source, 3.01 reach, 1.005 timer, 0.01% speed, 99.99% antikb, "bypassable" 1.8-1.21 Minecraft anticheat.</p>
+  <p>StormGrim is a Paper/Bukkit GrimAC fork focused on 1.16.5 (with 1.21.x compatibility), low-FP PvP tuning, advanced inventory/elytra/swap checks, bypass fixes, and RU/EN configs.</p>
 </div>
 
 StormGrim is a fork of [GrimAnticheat/Grim](https://github.com/GrimAnticheat/Grim) (GroundedGrim-based codebase) with selected ports, fixes, and custom checks.

@@ -187,6 +187,45 @@ public class GrimPlayer implements GrimUser {
     public boolean isGliding;
     public boolean wasGliding;
     public volatile long elytraBlockedUntil;
+    public volatile long inventoryInteractionBlockedUntil;
+    public volatile long inventoryMovementBlockedUntil;
+    public long inventoryBlockMs = 2000L;
+    public boolean inventoryDebug;
+
+    public void blockInventoryInteractions() {
+        long until = System.currentTimeMillis() + Math.max(0L, inventoryBlockMs);
+        inventoryInteractionBlockedUntil = until;
+        inventoryMovementBlockedUntil = until;
+    }
+
+    public void dropElytraFromChestplate() {
+        GrimAPI.INSTANCE.getScheduler().getEntityScheduler().execute(platformPlayer, GrimAPI.INSTANCE.getGrimPlugin(), () -> {
+            try {
+                Object nativePlayer = platformPlayer == null ? null : platformPlayer.getNative();
+                if (nativePlayer == null) return;
+                Class<?> craftPlayerClass = nativePlayer.getClass();
+                Object inventory = craftPlayerClass.getMethod("getInventory").invoke(nativePlayer);
+                if (inventory == null) return;
+                Object chest = inventory.getClass().getMethod("getChestplate").invoke(inventory);
+                if (chest == null) return;
+                Object type = chest.getClass().getMethod("getType").invoke(chest);
+                if (type == null || !"ELYTRA".equals(String.valueOf(type))) return;
+                inventory.getClass().getMethod("setChestplate", chest.getClass()).invoke(inventory, new Object[]{null});
+                Object eyeLoc = craftPlayerClass.getMethod("getEyeLocation").invoke(nativePlayer);
+                Object loc = craftPlayerClass.getMethod("getLocation").invoke(nativePlayer);
+                Object direction = loc.getClass().getMethod("getDirection").invoke(loc);
+                Object normalized = direction.getClass().getMethod("normalize").invoke(direction);
+                Object offset = normalized.getClass().getMethod("multiply", double.class).invoke(normalized, 0.5D);
+                Object dropLoc = eyeLoc.getClass().getMethod("add", offset.getClass()).invoke(eyeLoc, offset);
+                Object world = craftPlayerClass.getMethod("getWorld").invoke(nativePlayer);
+                Object dropped = world.getClass().getMethod("dropItem", dropLoc.getClass(), chest.getClass()).invoke(world, dropLoc, chest);
+                Object vel = direction.getClass().getMethod("normalize").invoke(direction);
+                Object velScaled = vel.getClass().getMethod("multiply", double.class).invoke(vel, 0.35D);
+                dropped.getClass().getMethod("setVelocity", velScaled.getClass()).invoke(dropped, velScaled);
+            } catch (Throwable ignored) {
+            }
+        }, null, 1);
+    }
     public volatile long lastElytraEquipAt;
     public boolean isRiptidePose;
     public double fallDistance;
@@ -258,6 +297,9 @@ public class GrimPlayer implements GrimUser {
     public boolean hasRotatedSinceSpawn = false;
     public boolean hasInventoryOpen;
     public long lastInventoryOpen;
+    public long lastInventoryCloseAt;
+    public long lastInventoryClickAt;
+    public long inventoryInteractionUntil;
     public ac.grim.grimac.utils.inventory.InventoryDesyncStatus inventoryDesyncStatus = ac.grim.grimac.utils.inventory.InventoryDesyncStatus.NOT_DESYNCED;
     public final @NotNull AtomicInteger cancelledPackets = new AtomicInteger(0);
     public @NotNull MainSupportingBlockData mainSupportingBlockData = MainSupportingBlockData.AIR_OFF_GROUND;
@@ -279,6 +321,8 @@ public class GrimPlayer implements GrimUser {
     // start config
     private boolean debugPacketCancel;
     private int spamThreshold = 100;
+    private boolean packetSpamKick = true;
+    private boolean packetSpamAlert = true;
     private int maxTransactionTime = 60;
     @Getter private boolean ignoreDuplicatePacketRotation = true;
     @Getter @Setter private boolean experimentalChecks = false;
@@ -349,9 +393,19 @@ public class GrimPlayer implements GrimUser {
     }
 
     public void onPacketCancel() {
-        if (spamThreshold != -1 && cancelledPackets.incrementAndGet() > spamThreshold) {
-            LogUtil.info("Disconnecting " + getName() + " for spamming invalid packets, packets cancelled within a second " + cancelledPackets);
-            disconnect(MessageUtil.miniMessage(MessageUtil.replacePlaceholders(this, GrimAPI.INSTANCE.getConfigManager().getDisconnectClosed())));
+        int count = cancelledPackets.incrementAndGet();
+        if (spamThreshold != -1 && count > spamThreshold) {
+            if (packetSpamAlert) {
+                String verbose = "cancelled=" + count + "/s threshold=" + spamThreshold + " kick=" + packetSpamKick;
+                String alert = MessageUtil.replacePlaceholders(this, "%prefix% &f" + getName() + " &7failed &fPacket (Spam) &8[&c" + count + "&8] &7" + verbose);
+                net.kyori.adventure.text.Component component = MessageUtil.miniMessage(alert);
+                GrimAPI.INSTANCE.getAlertManager().sendAlert(component, null, getName());
+                GrimAPI.INSTANCE.getAlertManager().sendVerbose(component, null, getName());
+            }
+            LogUtil.info("Packet spam " + getName() + " cancelled=" + count + " threshold=" + spamThreshold + " kick=" + packetSpamKick);
+            if (packetSpamKick) {
+                disconnect(MessageUtil.miniMessage(MessageUtil.replacePlaceholders(this, GrimAPI.INSTANCE.getConfigManager().getDisconnectClosed())));
+            }
             cancelledPackets.set(0);
 
             if (debugPacketCancel) {
@@ -658,7 +712,7 @@ public class GrimPlayer implements GrimUser {
             updatePermissions();
         }
 
-        // Datastore session heartbeat — throttled internally to once per
+        // Datastore session heartbeat вЂ” throttled internally to once per
         // `database.session.heartbeat-interval-ms`, so this runs every tick
         // but only emits a row upsert every N seconds. Bounds how stale
         // last_activity_epoch_ms can be when the server crashes.
@@ -1076,6 +1130,9 @@ public class GrimPlayer implements GrimUser {
         featureManager.onReload(config);
         debugPacketCancel = config.getBooleanElse("debug-packet-cancel", false);
         spamThreshold = config.getIntElse("packet-spam-threshold", 100);
+        packetSpamKick = config.getBooleanElse("packet-spam-kick", true);
+        packetSpamAlert = config.getBooleanElse("packet-spam-alert", true);
+        inventoryBlockMs = config.getLongElse("inventory-block-ms", 2000L);
         maxTransactionTime = GrimMath.clamp(config.getIntElse("max-transaction-time", 60), 1, 600);
         ignoreDuplicatePacketRotation = config.getBooleanElse("ignore-duplicate-packet-rotation", true);
         cancelDuplicatePacket = config.getBooleanElse("cancel-duplicate-packet", true);

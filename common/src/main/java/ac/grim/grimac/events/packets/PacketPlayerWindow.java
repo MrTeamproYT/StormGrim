@@ -50,6 +50,16 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
         if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
             GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
             if (player == null) return;
+            long now = System.currentTimeMillis();
+            player.lastInventoryClickAt = now;
+            player.inventoryInteractionUntil = now + 600L;
+            if (player.inventoryDebug) {
+                try {
+                    com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow click = new com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow(event);
+                    ac.grim.grimac.utils.anticheat.LogUtil.info("[PlayerDebug] " + player.user.getName() + " CLICK slot=" + click.getSlot() + " button=" + click.getButton() + " type=" + click.getWindowClickType() + " window=" + click.getWindowId() + " invOpen=" + player.hasInventoryOpen + " ms=" + now);
+                } catch (Throwable ignored) {
+                }
+            }
 
             // TODO: Remove this check after we finish the before ViaVersion injection
             // Explanation: On 1.7 and 1.8 we have OPEN_INVENTORY_ACHIEVEMENT on CLIENT_STATUS packet
@@ -123,16 +133,25 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
     }
 
     private void handleInventoryOpen(GrimPlayer player) {
+        long now = System.currentTimeMillis();
         if (!player.hasInventoryOpen) {
-            player.lastInventoryOpen = System.currentTimeMillis();
+            player.lastInventoryOpen = now;
         }
 
         player.hasInventoryOpen = true;
+        player.inventoryInteractionUntil = Math.max(player.inventoryInteractionUntil, now + 600L);
+        if (player.inventoryDebug && player.lastInventoryOpen == now) {
+            ac.grim.grimac.utils.anticheat.LogUtil.info("[PlayerDebug] " + player.user.getName() + " OPEN invOpen=" + player.hasInventoryOpen + " ms=" + now);
+        }
     }
 
     private void handleInventoryClose(GrimPlayer player, InventoryDesyncStatus desyncStatus) {
+        player.lastInventoryCloseAt = System.currentTimeMillis();
         player.hasInventoryOpen = false;
         player.inventoryDesyncStatus = desyncStatus;
+        if (player.inventoryDebug) {
+            ac.grim.grimac.utils.anticheat.LogUtil.info("[PlayerDebug] " + player.user.getName() + " CLOSE status=" + desyncStatus + " ms=" + player.lastInventoryCloseAt);
+        }
     }
 
     public InventoryDesyncStatus getContainerDesyncStatus(GrimPlayer player, String legacyType, int modernType) {

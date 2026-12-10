@@ -15,7 +15,10 @@ tasks.named<ShadowJar>("shadowJar") {
         // drops it and the shaded slf4j goes back to printing that it found no providers.
         exclude(dependency("org.slf4j:slf4j-jdk14:.*"))
     }
-    archiveFileName = "${rootProject.name}-${project.name}-${rootProject.version}.jar"
+    val fileVersion = (rootProject.extra.properties["stormgrimVersion"]
+        ?: rootProject.extra.properties["baseVersion"]
+        ?: rootProject.version).toString()
+    archiveFileName = "${rootProject.name}-${project.name}-${fileVersion}.jar"
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
     if (BuildConfig.relocate) {

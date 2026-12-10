@@ -26,6 +26,8 @@ public class AutoTotemC extends Check implements PacketReceiveListener, PacketSe
     private int flyingsSincePop = 0;
     private double buffer;
     private boolean debug = false;
+    private boolean digging;
+    private long diggingStartMs;
 
     public AutoTotemC(GrimPlayer player) {
         super(player);
@@ -62,7 +64,7 @@ public class AutoTotemC extends Check implements PacketReceiveListener, PacketSe
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())
                 || event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END) {
             flyingsSincePop++;
-            if (flyingsSincePop > 5) {
+            if (flyingsSincePop > 8 && swapCount == 0) {
                 popConfirmed = false;
             }
             return;
@@ -81,6 +83,12 @@ public class AutoTotemC extends Check implements PacketReceiveListener, PacketSe
 
         if (event.getPacketType() == PacketType.Play.Client.PLAYER_DIGGING) {
             WrapperPlayClientPlayerDigging dig = new WrapperPlayClientPlayerDigging(event);
+            if (dig.getAction() == DiggingAction.START_DIGGING) {
+                digging = true;
+                diggingStartMs = System.currentTimeMillis();
+            } else if (dig.getAction() == DiggingAction.CANCELLED_DIGGING || dig.getAction() == DiggingAction.FINISHED_DIGGING) {
+                digging = false;
+            }
             if (dig.getAction() == DiggingAction.SWAP_ITEM_WITH_OFFHAND) {
                 isSwap = true;
             }
@@ -91,16 +99,20 @@ public class AutoTotemC extends Check implements PacketReceiveListener, PacketSe
         }
 
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-            if (swapCount > 0 && flyingsSincePop == 0) {
-                buffer++;
+            if (swapCount > 0 && flyingsSincePop <= 1) {
+                buffer += flyingsSincePop == 0 ? 1.0 : 0.75;
+                boolean diggingWhileSwap = digging && (System.currentTimeMillis() - diggingStartMs) <= 5000L;
+                if (diggingWhileSwap) buffer += 0.75;
 
                 if (debug) {
                     ac.grim.grimac.utils.anticheat.LogUtil.info("[AutoTotemC] " + player.user.getName()
-                            + " pop+swap+close in same tick, swaps=" + swapCount + " buffer=" + buffer);
+                            + " pop+swap+close fast, swaps=" + swapCount + " flyings=" + flyingsSincePop + " digging=" + diggingWhileSwap + " buffer=" + buffer);
                 }
 
                 if (buffer > 4) {
-                    flagAndAlert("swaps=" + swapCount);
+                    if (flagAndAlert("swaps=" + swapCount + " flyings=" + flyingsSincePop + " digging=" + diggingWhileSwap)) {
+                        player.blockInventoryInteractions();
+                    }
                     buffer = 1;
                 }
             } else {

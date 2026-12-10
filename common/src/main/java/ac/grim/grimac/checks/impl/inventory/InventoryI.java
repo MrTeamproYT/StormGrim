@@ -57,6 +57,7 @@ public class InventoryI extends InventoryCheck implements PostPredictionListener
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
         if (!predictionComplete.isChecked()) return;
 
+        long now = System.currentTimeMillis();
         if (!clientInventoryOpen || player.inventory.openWindowID != 0) {
             wasInventoryOpen = false;
             buffer = Math.max(0, buffer - 0.25);
@@ -65,7 +66,7 @@ public class InventoryI extends InventoryCheck implements PostPredictionListener
         }
 
         if (!wasInventoryOpen) {
-            inventoryOpenTime = System.currentTimeMillis();
+            inventoryOpenTime = player.hasInventoryOpen ? player.lastInventoryOpen : now;
             wasInventoryOpen = true;
         }
 
@@ -80,9 +81,9 @@ public class InventoryI extends InventoryCheck implements PostPredictionListener
         if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null) return;
         if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10)) return;
         if (player.uncertaintyHandler.influencedByBouncyBlock()) return;
-        if (System.currentTimeMillis() - player.lastBlockPlaceUseItem < 150L) return;
+        if (now - player.lastBlockPlaceUseItem < 80L) return;
 
-        if (System.currentTimeMillis() - inventoryOpenTime < 300) {
+        if (now - inventoryOpenTime < 300) {
             buffer = Math.max(0, buffer - 0.25);
             reward();
             return;
@@ -90,11 +91,10 @@ public class InventoryI extends InventoryCheck implements PostPredictionListener
 
         boolean airborne = !player.onGround || !player.lastOnGround;
         if (player.predictedVelocity.isJump() && player.lastOnGround) {
-            lastJumpTime = System.currentTimeMillis();
+            lastJumpTime = now;
         }
-        if (airborne && System.currentTimeMillis() - lastJumpTime < 500) {
-            buffer = Math.max(0, buffer - 0.25);
-            reward();
+        if (airborne && now - lastJumpTime < 500) {
+            buffer = Math.max(0, buffer - 0.1);
             return;
         }
 
