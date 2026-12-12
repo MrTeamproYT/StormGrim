@@ -470,6 +470,7 @@ public class CheckManagerListener extends PacketListenerAbstract {
             player.packetStateData.lastPacketWasTeleport = teleportData.isTeleport();
 
             player.freezeDetector.onFlyingPacket();
+        ac.grim.grimac.utils.spoof.SpoofVisibilityManager.tick(player);
 
             if (flying.hasRotationChanged() && !flying.hasPositionChanged() && !flying.isOnGround() && !flying.isHorizontalCollision()) {
                 RotationData data = player.pendingRotations.peek();

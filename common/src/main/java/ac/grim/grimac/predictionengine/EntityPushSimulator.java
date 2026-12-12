@@ -96,7 +96,7 @@ public final class EntityPushSimulator {
         // Require real skip evidence - lastPointThree resets on any look-only packet
         if (safeCount > 0 && (player.couldSkipTick || player.skippedTickInActualMovement)) {
             int ticksSinceSkip = player.uncertaintyHandler.lastPointThree.getTicksSince();
-            double widen = Math.max(0.02, 0.08 / Math.max(1, ticksSinceSkip));
+            double widen = Math.max(anySplit ? 0.02 : 0.015, (anySplit ? 0.08 : 0.05) / Math.max(1, ticksSinceSkip));
             range.minX -= widen;
             range.maxX += widen;
             range.minZ -= widen;

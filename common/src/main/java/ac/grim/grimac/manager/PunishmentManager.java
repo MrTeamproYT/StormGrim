@@ -155,7 +155,10 @@ public class PunishmentManager implements ConfigReloadable {
         return name.startsWith("Aura") || name.startsWith("Trigger") || name.startsWith("MultiInteract")
                 || name.startsWith("AimDuplicateLook") || name.startsWith("AimModulo360")
                 || name.startsWith("AimInvalid") || name.startsWith("AutoClicker")
-                || name.startsWith("KillAura") || name.startsWith("FreezeAttack");
+                || name.startsWith("KillAura") || name.startsWith("FreezeAttack")
+                || name.startsWith("SprintReset") || name.startsWith("WallHit")
+                || name.startsWith("Hitbox") || name.startsWith("Reach")
+                || name.startsWith("BadPackets") || name.startsWith("ClickAura");
     }
 
     private String replaceAlertPlaceholders(String original, int vl, Check check, String verbose) {

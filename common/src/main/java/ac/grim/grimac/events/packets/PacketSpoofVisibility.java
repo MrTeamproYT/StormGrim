@@ -168,16 +168,16 @@ public class PacketSpoofVisibility extends PacketListenerAbstract {
                 Vector3i pos = new Vector3i(block.getX(), block.getY(), block.getZ());
                 if (!isContainer(stateBlock)) {
                     SpoofVisibilityManager.ViewerState st = SpoofVisibilityManager.get(user);
-                    if (st != null) st.hiddenContainers.remove(pos);
+                    if (st != null) {
+                        st.hiddenContainers.remove(pos);
+                    }
                     continue;
                 }
                 double dx = viewer.x - (pos.x + 0.5);
                 double dy = (viewer.y + viewer.getEyeHeight()) - (pos.y + 0.5);
                 double dz = viewer.z - (pos.z + 0.5);
                 double distSq = dx * dx + dy * dy + dz * dz;
-                double reveal = Math.max(10.0, SpoofVisibilityManager.revealRadius());
-                if (distSq < reveal * reveal || distSq > SpoofVisibilityManager.maxDistance() * SpoofVisibilityManager.maxDistance()) continue;
-                if (SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5), pos)) continue;
+                if (distSq > SpoofVisibilityManager.maxDistance() * SpoofVisibilityManager.maxDistance()) continue;
                 SpoofVisibilityManager.ViewerState st = SpoofVisibilityManager.state(user);
                 st.hiddenContainers.put(pos, stateBlock);
                 block.setBlockState(WrappedBlockState.getByGlobalId(replacementBlockId(viewer, pos)));
@@ -217,24 +217,19 @@ public class PacketSpoofVisibility extends PacketListenerAbstract {
     }
 
     private void handleBlockChange(GrimPlayer viewer, User user, Vector3i pos, WrappedBlockState stateBlock, WrapperPlayServerBlockChange change) {
+        SpoofVisibilityManager.ViewerState st = SpoofVisibilityManager.get(user);
         if (!isContainer(stateBlock)) {
-            SpoofVisibilityManager.ViewerState st = SpoofVisibilityManager.get(user);
-            if (st != null) st.hiddenContainers.remove(pos);
+            if (st != null) {
+                st.hiddenContainers.remove(pos);
+            }
             return;
         }
         double dx = viewer.x - (pos.x + 0.5);
         double dy = (viewer.y + viewer.getEyeHeight()) - (pos.y + 0.5);
         double dz = viewer.z - (pos.z + 0.5);
         double distSq = dx * dx + dy * dy + dz * dz;
-        double reveal = Math.max(10.0, SpoofVisibilityManager.revealRadius());
-        if (distSq < reveal * reveal) return;
         if (distSq > SpoofVisibilityManager.maxDistance() * SpoofVisibilityManager.maxDistance()) return;
-        if (SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5), pos)) {
-            SpoofVisibilityManager.ViewerState st = SpoofVisibilityManager.get(user);
-            if (st != null) st.hiddenContainers.remove(pos);
-            return;
-        }
-        SpoofVisibilityManager.ViewerState st = SpoofVisibilityManager.state(user);
+        if (st == null) st = SpoofVisibilityManager.state(user);
         st.hiddenContainers.put(pos, stateBlock);
         change.setBlockState(WrappedBlockState.getByGlobalId(replacementBlockId(viewer, pos)));
     }
@@ -253,8 +248,33 @@ public class PacketSpoofVisibility extends PacketListenerAbstract {
     private boolean isContainer(WrappedBlockState state) {
         if (state == null) return false;
         String name = state.getType().getName().toString().toUpperCase(java.util.Locale.ROOT);
+        return isContainerName(name);
+    }
+
+    private boolean isContainerName(String name) {
         return name.contains("CHEST") || name.contains("SHULKER_BOX") || name.equals("BARREL") || name.endsWith("FURNACE")
                 || name.equals("HOPPER") || name.equals("DISPENSER") || name.equals("DROPPER") || name.equals("BREWING_STAND")
-                || name.equals("SMOKER") || name.equals("BLAST_FURNACE");
+                || name.equals("SMOKER") || name.equals("BLAST_FURNACE") || name.equals("CRAFTER") || name.equals("DECORATED_POT")
+                || name.equals("CHISELED_BOOKSHELF") || name.equals("JUKEBOX") || name.equals("LECTERN")
+                || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER") || name.equals("VAULT")
+                || name.equals("STRUCTURE_BLOCK") || name.equals("JIGSAW");
     }
+
+    private boolean isContainerVisible(GrimPlayer viewer, Vector3i pos) {
+        int[][] dirs = new int[][]{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+        boolean exposed = false;
+        for (int[] d : dirs) {
+            WrappedBlockState s = viewer.compensatedWorld.getBlock(pos.x + d[0], pos.y + d[1], pos.z + d[2]);
+            if (s == null || !SpoofOcclusion.isOccluding(s)) { exposed = true; break; }
+        }
+        if (!exposed) return false;
+        com.github.retrooper.packetevents.util.Vector3d c = new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5);
+        return SpoofOcclusion.isPointVisible(viewer, c, pos)
+                || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.2, pos.y + 0.5, pos.z + 0.2), pos)
+                || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.8, pos.y + 0.5, pos.z + 0.8), pos)
+                || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.5, pos.y + 0.8, pos.z + 0.5), pos)
+                || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.5, pos.y + 0.2, pos.z + 0.5), pos);
+    }
+
+
 }

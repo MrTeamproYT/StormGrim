@@ -41,6 +41,8 @@ public final class SpoofVisibilityManager {
     private static volatile boolean fakePlayers;
     private static volatile boolean fakeCopyEquipment = true;
     private static volatile boolean fakeRandomNames = true;
+    private static volatile String fakePlayerName = "StormGrim";
+    private static volatile String[] fakePlayerNames = new String[]{"xVortex", "LemonCloud", "Mira_gg", "NovaPvP", "Kira_07", "Artemix", "SunRay", "D1mka", "V1per", "NekoCat"};
     private static volatile double revealRadius = 5.0;
     private static volatile double maxDistance = 48.0;
 
@@ -55,6 +57,14 @@ public final class SpoofVisibilityManager {
         fakePlayers = config.getBooleanElse("spoof.fake-players-behind-walls", false);
         fakeCopyEquipment = config.getBooleanElse("spoof.fake-players-copy-equipment", true);
         fakeRandomNames = config.getBooleanElse("spoof.fake-players-random-names", true);
+        fakePlayerName = config.getStringElse("spoof.fake-player-name", "StormGrim");
+        String namesRaw = config.getStringElse("spoof.fake-player-names", "xVortex,LemonCloud,Mira_gg,NovaPvP,Kira_07,Artemix,SunRay,D1mka,V1per,NekoCat");
+        List<String> parsed = new ArrayList<>();
+        for (String part : namesRaw.split(",")) {
+            String v = part.trim();
+            if (!v.isEmpty()) parsed.add(v);
+        }
+        if (!parsed.isEmpty()) fakePlayerNames = parsed.toArray(new String[0]);
         revealRadius = config.getDoubleElse("spoof.spoof-reveal-radius", 5.0);
         maxDistance = config.getDoubleElse("spoof.spoof-max-distance", 48.0);
     }
@@ -100,6 +110,9 @@ public final class SpoofVisibilityManager {
             if (!hideContainers() && !fakePlayers()) return;
             state = state(viewer.user);
         }
+        long now = System.currentTimeMillis();
+        if (now - state.lastTickAt < 50L) return;
+        state.lastTickAt = now;
         state.tick(viewer);
     }
 
@@ -109,6 +122,7 @@ public final class SpoofVisibilityManager {
         public final Map<Vector3i, WrappedBlockState> hiddenContainers = new ConcurrentHashMap<>();
         public final Map<Integer, FakePlayer> fakePlayers = new ConcurrentHashMap<>();
         public long nextFakeSpawn;
+        public long lastTickAt;
 
         public void restore(GrimPlayer viewer) {
             for (Integer id : hiddenEntities) {
@@ -233,13 +247,9 @@ public final class SpoofVisibilityManager {
                 double dy = (viewer.y + viewer.getEyeHeight()) - (pos.y + 0.5);
                 double dz = viewer.z - (pos.z + 0.5);
                 double distSq = dx * dx + dy * dy + dz * dz;
-                double reveal = Math.max(2.5, revealRadius());
-                boolean visible = distSq < reveal * reveal
-                        || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5), pos)
-                        || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.2, pos.y + 0.5, pos.z + 0.2), pos)
-                        || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.8, pos.y + 0.5, pos.z + 0.8), pos)
-                        || SpoofOcclusion.isPointVisible(viewer, new com.github.retrooper.packetevents.util.Vector3d(pos.x + 0.5, pos.y + 0.8, pos.z + 0.5), pos);
-                if (visible) {
+                double max = maxDistance();
+                if (distSq > max * max) continue;
+                if (isContainerVisible(viewer, pos)) {
                     hiddenContainers.remove(pos);
                     try {
                         PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, new WrapperPlayServerBlockChange(pos, entry.getValue().getGlobalId()));
@@ -264,24 +274,12 @@ public final class SpoofVisibilityManager {
                             WrappedBlockState state = viewer.compensatedWorld.getBlock(x, y, z);
                             if (state == null) continue;
                             String name = state.getType().getName().toString().toUpperCase(java.util.Locale.ROOT);
-                            boolean hideBlock = name.contains("CHEST") || name.contains("SHULKER_BOX") || name.equals("BARREL")
-                                    || name.endsWith("FURNACE") || name.equals("HOPPER") || name.equals("DISPENSER")
-                                    || name.equals("DROPPER") || name.equals("BREWING_STAND") || name.equals("SMOKER")
-                                    || name.equals("BLAST_FURNACE") || name.equals("CRAFTER") || name.equals("DECORATED_POT")
-                                    || name.equals("CHISELED_BOOKSHELF") || name.equals("JUKEBOX") || name.equals("LECTERN")
-                                    || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER") || name.equals("VAULT");
-                            if (!hideBlock) continue;
+                            if (!isContainerType(name)) continue;
                             double dx = viewer.x - (x + 0.5);
                             double dy = (viewer.y + viewer.getEyeHeight()) - (y + 0.5);
                             double dz = viewer.z - (z + 0.5);
                             double distSq = dx * dx + dy * dy + dz * dz;
-                            double reveal = Math.max(2.5, revealRadius());
-                            if (distSq < reveal * reveal || distSq > maxDistance() * maxDistance()) continue;
-                            Vector3d c = new Vector3d(x + 0.5, y + 0.5, z + 0.5);
-                            if (SpoofOcclusion.isPointVisible(viewer, c, pos)
-                                    || SpoofOcclusion.isPointVisible(viewer, new Vector3d(x + 0.2, y + 0.5, z + 0.2), pos)
-                                    || SpoofOcclusion.isPointVisible(viewer, new Vector3d(x + 0.8, y + 0.5, z + 0.8), pos)
-                                    || SpoofOcclusion.isPointVisible(viewer, new Vector3d(x + 0.5, y + 0.8, z + 0.5), pos)) continue;
+                            if (distSq > maxDistance() * maxDistance()) continue;
                             hiddenContainers.put(pos, state);
                             try {
                                 PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, new WrapperPlayServerBlockChange(pos, replacementBlockId(viewer, x, y, z)));
@@ -291,6 +289,35 @@ public final class SpoofVisibilityManager {
                     }
                 }
             }
+        }
+
+        private boolean isContainerType(String name) {
+            return name.contains("CHEST") || name.contains("SHULKER_BOX") || name.equals("BARREL")
+                    || name.endsWith("FURNACE") || name.equals("HOPPER") || name.equals("DISPENSER")
+                    || name.equals("DROPPER") || name.equals("BREWING_STAND") || name.equals("SMOKER")
+                    || name.equals("BLAST_FURNACE") || name.equals("CRAFTER") || name.equals("DECORATED_POT")
+                    || name.equals("CHISELED_BOOKSHELF") || name.equals("JUKEBOX") || name.equals("LECTERN")
+                    || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER") || name.equals("VAULT")
+                    || name.equals("STRUCTURE_BLOCK") || name.equals("JIGSAW");
+        }
+
+        private boolean isContainerVisible(GrimPlayer viewer, Vector3i pos) {
+            if (!hasExposedSide(viewer, pos)) return false;
+            return SpoofOcclusion.isPointVisible(viewer, new Vector3d(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5), pos)
+                    || SpoofOcclusion.isPointVisible(viewer, new Vector3d(pos.x + 0.2, pos.y + 0.5, pos.z + 0.2), pos)
+                    || SpoofOcclusion.isPointVisible(viewer, new Vector3d(pos.x + 0.8, pos.y + 0.5, pos.z + 0.8), pos)
+                    || SpoofOcclusion.isPointVisible(viewer, new Vector3d(pos.x + 0.5, pos.y + 0.8, pos.z + 0.5), pos)
+                    || SpoofOcclusion.isPointVisible(viewer, new Vector3d(pos.x + 0.5, pos.y + 0.2, pos.z + 0.5), pos);
+        }
+
+        private boolean hasExposedSide(GrimPlayer viewer, Vector3i pos) {
+            int[][] dirs = new int[][]{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+            for (int[] d : dirs) {
+                WrappedBlockState s = viewer.compensatedWorld.getBlock(pos.x + d[0], pos.y + d[1], pos.z + d[2]);
+                if (s == null) return true;
+                if (!SpoofOcclusion.isOccluding(s)) return true;
+            }
+            return false;
         }
 
         private void restoreContainers(GrimPlayer viewer) {
@@ -378,15 +405,18 @@ public final class SpoofVisibilityManager {
         }
 
         private String randomName() {
-            String[] names = new String[]{"xVortex", "LemonCloud", "Mira_gg", "NovaPvP", "Kira_07", "Artemix", "SunRay", "D1mka", "V1per", "NekoCat"};
+            if (!fakeRandomNames) return fakePlayerName;
+            String[] names = fakePlayerNames;
+            if (names == null || names.length == 0) return fakePlayerName;
             return names[java.util.concurrent.ThreadLocalRandom.current().nextInt(names.length)];
         }
 
         private void spawnFake(GrimPlayer viewer, Object nativePlayer, FakePlayer fake) {
             try {
                 UserProfile profile = new UserProfile(fake.uuid, fake.name);
-                boolean modern = viewer.getClientVersion().isNewerThanOrEquals(com.github.retrooper.packetevents.protocol.player.ClientVersion.V_1_19_3);
-                if (modern) {
+                boolean modernInfo = viewer.getClientVersion().isNewerThanOrEquals(com.github.retrooper.packetevents.protocol.player.ClientVersion.V_1_19_3);
+                boolean modernSpawn = viewer.getClientVersion().isNewerThanOrEquals(com.github.retrooper.packetevents.protocol.player.ClientVersion.V_1_20_2);
+                if (modernInfo) {
                     com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate.PlayerInfo info =
                             new com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate.PlayerInfo(
                                     profile, false, 0, GameMode.SURVIVAL, Component.text(fake.name), null);
@@ -399,13 +429,16 @@ public final class SpoofVisibilityManager {
                                             com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_GAME_MODE,
                                             com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_DISPLAY_NAME),
                                     info));
-                    WrapperPlayServerSpawnEntity spawn = new WrapperPlayServerSpawnEntity(fake.entityId, fake.uuid, com.github.retrooper.packetevents.protocol.entity.type.EntityTypes.PLAYER, new Location(fake.x, fake.y, fake.z, 0f, 0f), 0f, 0, null);
-                    PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, spawn);
                 } else {
                     WrapperPlayServerPlayerInfo.PlayerData data = new WrapperPlayServerPlayerInfo.PlayerData(Component.text(fake.name), profile, GameMode.CREATIVE, 0);
                     WrapperPlayServerPlayerInfo add = new WrapperPlayServerPlayerInfo(WrapperPlayServerPlayerInfo.Action.ADD_PLAYER, data);
-                    WrapperPlayServerSpawnPlayer spawn = new WrapperPlayServerSpawnPlayer(fake.entityId, fake.uuid, new Location(fake.x, fake.y, fake.z, 0f, 0f));
                     PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, add);
+                }
+                if (modernSpawn) {
+                    WrapperPlayServerSpawnEntity spawn = new WrapperPlayServerSpawnEntity(fake.entityId, fake.uuid, com.github.retrooper.packetevents.protocol.entity.type.EntityTypes.PLAYER, new Location(fake.x, fake.y, fake.z, 0f, 0f), 0f, 0, null);
+                    PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, spawn);
+                } else {
+                    WrapperPlayServerSpawnPlayer spawn = new WrapperPlayServerSpawnPlayer(fake.entityId, fake.uuid, new Location(fake.x, fake.y, fake.z, 0f, 0f));
                     PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, spawn);
                 }
                 List<EntityData<?>> meta = new ArrayList<>();

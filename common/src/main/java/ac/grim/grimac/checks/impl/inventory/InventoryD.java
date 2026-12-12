@@ -52,8 +52,9 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
     public void onPacketReceive(PacketReceiveEvent event) {
         super.onPacketReceive(event);
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-            boolean open = wasInventoryOpen || player.hasInventoryOpen || player.inventory.openWindowID != 0;
-            if (open && buffer > 1.0) {
+            long now = System.currentTimeMillis();
+            boolean recentClick = now - player.lastInventoryClickAt <= 100L;
+            if (recentClick && buffer > 1.0) {
                 if (flagAndAlert("close-moving")) {
                     if (!isNoSetbackPermission()) closeInventory();
                 }
@@ -68,7 +69,7 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
         if (!predictionComplete.isChecked()) return;
 
         long now = System.currentTimeMillis();
-        boolean inventoryContext = player.hasInventoryOpen;
+        boolean inventoryContext = player.hasInventoryOpen || player.isInventoryInteractionRecent(150);
 
         if (!inventoryContext) {
             wasInventoryOpen = false;
@@ -79,7 +80,7 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
         }
 
         if (!wasInventoryOpen) {
-            inventoryOpenTime = player.hasInventoryOpen ? player.lastInventoryOpen : now;
+            inventoryOpenTime = player.hasInventoryOpen ? player.lastInventoryOpen : (player.lastInventoryClickAt > 0 ? player.lastInventoryClickAt : now);
             wasInventoryOpen = true;
         }
 

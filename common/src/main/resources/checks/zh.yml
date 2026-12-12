@@ -108,6 +108,10 @@ checks:
   SprintResetD:
     enabled: true
   SprintResetE:
+    enabled: true   # experimental
+  SprintResetF:
+    enabled: true   # experimental
+
     enabled: true
   WallHit:
     enabled: true
@@ -152,6 +156,8 @@ checks:
   InvalidPlaceB:
     enabled: true
   MultiPlace:
+    enabled: true   # experimental
+  FastPlaceA:
     enabled: true   # experimental
   PositionPlace:
     enabled: true
@@ -214,6 +220,12 @@ checks:
   BadPacketsZ:
     enabled: true
   BadPacketsAB:
+    enabled: true   # experimental
+  BadPacketsAC:
+    enabled: true   # experimental
+  BadPacketsAD:
+    enabled: true   # experimental
+  BadPacketsAE:
     enabled: true   # experimental
 
   # ======== Packet order ========
@@ -314,6 +326,15 @@ checks:
     enabled: true
   InventoryP:
     enabled: true
+
+  InventoryZ:
+    enabled: true   # experimental
+
+  InventoryAA:
+    enabled: true   # experimental
+
+  InventoryAB:
+    enabled: true   # experimental
 
   # ======== Timer ========
   NegativeTimer:
@@ -480,3 +501,133 @@ checks:
     enabled: true
   TransactionOrder:
     enabled: true
+  NoServerRotation:
+    enabled: true   # experimental
+  AutoRespawn:
+    enabled: true   # experimental
+  AutoClickerA:
+    enabled: true   # experimental
+  AutoClickerB:
+    enabled: true   # experimental
+  AutoClickerC:
+    enabled: true   # experimental
+  AutoClickerD:
+    enabled: true   # experimental
+
+  AutoCrystalA:
+    enabled: true   # experimental
+
+  AutoCrystalB:
+    enabled: true   # experimental
+
+  # ======== Auto-added missing checks ========
+  AimA:
+    enabled: true   # experimental
+  AimB:
+    enabled: true   # experimental
+  AimC:
+    enabled: true   # experimental
+  AimConstant:
+    enabled: true   # experimental
+  AimLinear:
+    enabled: true   # experimental
+  AimSmooth:
+    enabled: true   # experimental
+  AimTrigger:
+    enabled: true   # experimental
+  AntiExplosion:
+    enabled: true
+  AntiKB:
+    enabled: true
+  AntiPushA:
+    enabled: true   # experimental
+  AuraA:
+    enabled: true   # experimental
+  AuraB:
+    enabled: true   # experimental
+  AuraC:
+    enabled: true   # experimental
+  AutoCart:
+    enabled: true
+  AutoMace:
+    enabled: true   # experimental
+  AutoSwapC:
+    enabled: true
+  AutoTotemA:
+    enabled: true
+  AutoTotemB:
+    enabled: true
+  AutoTotemC:
+    enabled: true
+  AutoTotemD:
+    enabled: true   # experimental
+  BehaviorA:
+    enabled: true
+  BehaviorB:
+    enabled: true   # experimental
+  BehaviorD:
+    enabled: true
+  BehaviorE:
+    enabled: true
+  ChestStealer:
+    enabled: true   # experimental
+  CrashJ:
+    enabled: true
+  ElytraK:
+    enabled: true   # experimental
+  ElytraQ:
+    enabled: true   # experimental
+  FlightA:
+    enabled: true   # experimental
+  IllegalInteract:
+    enabled: true   # experimental
+  InvalidInteract:
+    enabled: true   # experimental
+  InvalidInteractCursor:
+    enabled: true
+  InvalidInteractTarget:
+    enabled: true   # experimental
+  InvalidPlaceCursor:
+    enabled: true
+  InvalidPlaceFace:
+    enabled: true
+  InventoryPatternA:
+    enabled: true   # experimental
+  InventoryT:
+    enabled: true   # experimental
+  InventoryU:
+    enabled: true   # experimental
+  InventoryV:
+    enabled: true   # experimental
+  InventoryW:
+    enabled: true   # experimental
+  InventoryX:
+    enabled: true   # experimental
+  InventoryY:
+    enabled: true   # experimental
+  NoSlowPacket:
+    enabled: true   # experimental
+  PacketCriticals:
+    enabled: true   # experimental
+  ScaffoldA:
+    enabled: true   # experimental
+  ScaffoldB:
+    enabled: true   # experimental
+  ScaffoldDirection:
+    enabled: true   # experimental
+  ScaffoldRatio:
+    enabled: true   # experimental
+  ScaffoldSync:
+    enabled: true   # experimental
+  SwapIllegal:
+    enabled: true   # experimental
+  Timer:
+    enabled: true
+  TriggerA:
+    enabled: true
+  TriggerH:
+    enabled: true   # experimental
+  TriggerI:
+    enabled: true   # experimental
+  TriggerJ:
+    enabled: true   # experimental

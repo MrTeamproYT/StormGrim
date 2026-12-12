@@ -10,7 +10,7 @@ import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
 
-@CheckData(name = "InventoryY", description = "Moved while interacting with inventory", experimental = true, setback = 1, decay = 0.25)
+@CheckData(name = "InventoryY", stableKey = "grim.inventory.move_interact", description = "Moved while interacting with inventory", experimental = true, setback = 1, decay = 0.25)
 public class InventoryY extends InventoryCheck implements PostPredictionListener {
     private int interactTicks;
     private int openTicks;
@@ -43,7 +43,7 @@ public class InventoryY extends InventoryCheck implements PostPredictionListener
 
         long now = System.currentTimeMillis();
         if (interactTicks > 0) interactTicks--;
-        boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0;
+        boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0 || player.isInventoryInteractionRecent(150);
         if (open) openTicks++;
         else openTicks = 0;
 
@@ -65,8 +65,7 @@ public class InventoryY extends InventoryCheck implements PostPredictionListener
         if (player.firstBreadKB != null || player.firstBreadExplosion != null) return;
         if (player.packetStateData.isSlowedByUsingItem()) return;
         if (now - player.lastBlockPlaceUseItem < 80L) return;
-        if (player.getTransactionPing() > 250) return;
-        if (now - player.joinTime < 5000L) return;
+                if (now - player.joinTime < 5000L) return;
         if (!player.onGround || !player.lastOnGround) return;
         if (player.predictedVelocity.isJump()) return;
 
@@ -99,3 +98,4 @@ public class InventoryY extends InventoryCheck implements PostPredictionListener
         }
     }
 }
+

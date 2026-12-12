@@ -21,7 +21,7 @@ public class InventoryM extends InventoryCheck {
     @Override
     public void onPacketReceive(final PacketReceiveEvent event) {
         super.onPacketReceive(event);
-        boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0;
+        boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0 || player.isInventoryInteractionRecent(150);
         if (!open) {
             wasOpen = false;
             reward();

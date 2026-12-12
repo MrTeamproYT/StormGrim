@@ -79,6 +79,14 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
             GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
             if (player == null) return;
 
+            com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCloseWindow close =
+                    new com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCloseWindow(event);
+            int id = close.getWindowId();
+            int open = player.inventory.openWindowID;
+            if (open != 0 && id != open) {
+                return;
+            }
+
             handleInventoryClose(player, InventoryDesyncStatus.NOT_DESYNCED);
         }
     }

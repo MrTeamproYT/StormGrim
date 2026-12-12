@@ -14,6 +14,7 @@ import java.util.Locale;
 public class AuraC extends Check implements PacketReceiveListener {
     private float lastDeltaYaw;
     private float lastDeltaPitch;
+    private long lastRotAt;
     private double buffer;
 
     public AuraC(GrimPlayer player) {
@@ -28,6 +29,7 @@ public class AuraC extends Check implements PacketReceiveListener {
             if (dy > 180f) dy = 360f - dy;
             lastDeltaYaw = dy;
             lastDeltaPitch = dp;
+            lastRotAt = System.currentTimeMillis();
             return;
         }
 
@@ -35,6 +37,12 @@ public class AuraC extends Check implements PacketReceiveListener {
         WrapperPlayClientInteractEntity interact = new WrapperPlayClientInteractEntity(event);
         if (interact.getAction() != WrapperPlayClientInteractEntity.InteractAction.ATTACK) return;
         if (player.inVehicle() || player.packetStateData.lastPacketWasTeleport) return;
+
+        long now = System.currentTimeMillis();
+        if (now - lastRotAt > 150L) {
+            buffer = Math.max(0, buffer - 0.1);
+            return;
+        }
 
         float dy = lastDeltaYaw;
         float dp = lastDeltaPitch;
@@ -45,14 +53,16 @@ public class AuraC extends Check implements PacketReceiveListener {
 
         if (snap && (bigSnap || smallAfter)) {
             buffer += bigSnap ? 1.25 : 0.75;
-            if (buffer > 2.0) {
+            if (buffer > 2.5) {
                 if (flagAndAlert(String.format(Locale.ROOT, "dy=%.2f dp=%.2f d=%.2f after=%s buf=%.2f", dy, dp, delta, smallAfter, buffer))) {
-                    buffer = 1.0;
+                    buffer = 1.25;
                 }
             }
         } else {
             buffer = Math.max(0, buffer - 0.20);
         }
         if (buffer > 5.0) buffer = 5.0;
+        lastDeltaYaw = 0;
+        lastDeltaPitch = 0;
     }
 }

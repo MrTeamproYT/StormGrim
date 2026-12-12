@@ -112,6 +112,7 @@ public class AutoTotemC extends Check implements PacketReceiveListener, PacketSe
                 if (buffer > 4) {
                     if (flagAndAlert("swaps=" + swapCount + " flyings=" + flyingsSincePop + " digging=" + diggingWhileSwap)) {
                         player.blockInventoryInteractions();
+                        player.dropTotemsFromHands();
                     }
                     buffer = 1;
                 }

@@ -9,7 +9,7 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
 
-@CheckData(name = "InventoryN", setback = 1, decay = 0.25, description = "Jumped while inventory was open", experimental = true)
+@CheckData(name = "InventoryN", stableKey = "grim.inventory.jump_open", setback = 1, decay = 0.25, description = "Jumped while inventory was open", experimental = true)
 public class InventoryN extends InventoryCheck implements PostPredictionListener {
     private double buffer;
     private long openTime;
@@ -23,7 +23,9 @@ public class InventoryN extends InventoryCheck implements PostPredictionListener
     public void onPacketReceive(PacketReceiveEvent event) {
         super.onPacketReceive(event);
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-            if ((wasOpen || player.hasInventoryOpen || player.inventory.openWindowID != 0) && buffer > 0.5) {
+            long now = System.currentTimeMillis();
+            boolean recentClick = now - player.lastInventoryClickAt <= 100L;
+            if (recentClick && buffer > 0.5) {
                 if (flagAndAlert("close-jump")) {
                     if (!isNoSetbackPermission()) closeInventory();
                 }

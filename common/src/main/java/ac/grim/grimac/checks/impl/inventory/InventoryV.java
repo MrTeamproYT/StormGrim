@@ -26,8 +26,6 @@ public class InventoryV extends InventoryCheck {
     public void onPacketReceive(PacketReceiveEvent event) {
         super.onPacketReceive(event);
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-            deltas.clear();
-            lastClickAt = 0;
             buffer = Math.max(0, buffer - 0.5);
             return;
         }
@@ -40,7 +38,7 @@ public class InventoryV extends InventoryCheck {
                 || player.gamemode == com.github.retrooper.packetevents.protocol.player.GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.compensatedEntities.self.isDead) return;
 
-        boolean open = player.hasInventoryOpen;
+        boolean open = player.hasInventoryOpen || player.isInventoryInteractionRecent(150);
         long now = System.currentTimeMillis();
         double dx = player.x - player.lastX;
         double dz = player.z - player.lastZ;

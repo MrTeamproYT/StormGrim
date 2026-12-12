@@ -6,6 +6,8 @@ import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.team.EntityTeam;
 import ac.grim.grimac.utils.team.TeamHandler;
+import ac.grim.grimac.utils.anticheat.MessageUtil;
+import net.kyori.adventure.text.Component;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.BufferedReader;
@@ -46,6 +48,7 @@ public final class MlManager {
     private volatile Path dataFolder;
     private volatile Path modelFile;
     private volatile Path samplesFile;
+    private volatile Path datasetsFolder;
     private volatile Path configFile;
     private volatile MlModel model = new MlModel();
     private volatile MlMenuConfig menuConfig = new MlMenuConfig();
@@ -78,6 +81,8 @@ public final class MlManager {
                 Files.createDirectories(dataFolder);
                 modelFile = dataFolder.resolve("model.yml");
                 samplesFile = dataFolder.resolve("samples.tsv");
+                datasetsFolder = dataFolder.resolve("datasets");
+                Files.createDirectories(datasetsFolder);
                 configFile = dataFolder.resolve("ml.yml");
                 menuConfig = MlMenuConfig.load(configFile);
                 loadSettings();
@@ -88,6 +93,7 @@ public final class MlManager {
                 dataFolder = GrimAPI.INSTANCE.getGrimPlugin().getDataFolder().toPath().resolve("ml");
                 modelFile = dataFolder.resolve("model.yml");
                 samplesFile = dataFolder.resolve("samples.tsv");
+                datasetsFolder = dataFolder.resolve("datasets");
                 configFile = dataFolder.resolve("ml.yml");
                 model = new MlModel();
             }
@@ -145,6 +151,7 @@ public final class MlManager {
             state.maxViolation = violations.max;
             state.topTeammates = mates;
             state.allTeammates = allMates;
+            maybeAlert(player, state);
             state.updatedAt = now;
             state.attacks = (int) Math.min(Integer.MAX_VALUE, state.tracker.totalAttacks());
             state.flags = state.tracker.totalFlags();
@@ -277,8 +284,12 @@ public final class MlManager {
         if (existing != null) {
             return "Already recording " + player.getName() + " (" + (existing.label == 1 ? "cheat" : "legit") + ").";
         }
-        recordings.put(player.getUniqueId(), new Recording(label == 1 ? 1 : 0, System.currentTimeMillis()));
-        return "Recording " + (label == 1 ? "CHEAT" : "LEGIT") + " samples for " + player.getName() + ".";
+        long now = System.currentTimeMillis();
+        String safeName = clean(player.getName()).replaceAll("[^a-zA-Z0-9_.-]", "_");
+        String tag = label == 1 ? "cheat" : "legit";
+        Path file = datasetsFolder != null ? datasetsFolder.resolve(tag + "-" + safeName + "-" + now + ".tsv") : samplesFile;
+        recordings.put(player.getUniqueId(), new Recording(label == 1 ? 1 : 0, now, file));
+        return "Recording " + (label == 1 ? "CHEAT" : "LEGIT") + " samples for " + player.getName() + " -> " + (file == null ? "samples.tsv" : file.getFileName());
     }
 
     public int stopRecording(UUID uuid) {
@@ -585,6 +596,22 @@ public final class MlManager {
                 new MlTracker(player.getUniqueId().toString(), player.getName()), (int) Math.max(10L, averageWindowMs / 1000L)));
     }
 
+
+    private void maybeAlert(GrimPlayer player, PlayerState state) {
+        if (!alertEnabled || !model.valid()) return;
+        double score = Math.max(state.smoothedScore, state.averageScore);
+        if (score < alertMinScore) return;
+        long now = System.currentTimeMillis();
+        if (now - state.lastMlAlertAt < alertIntervalMs) return;
+        state.lastMlAlertAt = now;
+        String text = "%prefix% &7ML &f" + player.getName() + " &7score=&f" + String.format(Locale.ROOT, "%.1f", state.smoothedScore)
+                + "% &7avg=&f" + String.format(Locale.ROOT, "%.1f", state.averageScore) + "% &7peak=&f" + String.format(Locale.ROOT, "%.1f", state.peakScore) + "%";
+        try {
+            Component msg = MessageUtil.miniMessage(MessageUtil.replacePlaceholders(player, text));
+            GrimAPI.INSTANCE.getAlertManager().sendAlert(msg, null, player.user.getName());
+        } catch (Exception ignored) {
+        }
+    }
     private void loadSettings() {
         try {
             if (configFile == null || !Files.isRegularFile(configFile)) return;
@@ -626,7 +653,10 @@ public final class MlManager {
         builder.append('\n');
         synchronized (ioLock) {
             try {
-                Files.writeString(samplesFile, builder.toString(), StandardCharsets.UTF_8,
+                Path target = recording.file != null ? recording.file : samplesFile;
+                Path parent = target.getParent();
+                if (parent != null) Files.createDirectories(parent);
+                Files.writeString(target, builder.toString(), StandardCharsets.UTF_8,
                         StandardOpenOption.CREATE, StandardOpenOption.APPEND);
                 sampleCount++;
                 recording.count++;
@@ -637,8 +667,21 @@ public final class MlManager {
 
     private List<MlSample> loadSamples() throws IOException {
         List<MlSample> samples = new ArrayList<>();
-        if (samplesFile == null || !Files.isRegularFile(samplesFile)) return samples;
-        try (BufferedReader reader = Files.newBufferedReader(samplesFile, StandardCharsets.UTF_8)) {
+        readSamplesFile(samplesFile, samples);
+        if (datasetsFolder != null && Files.isDirectory(datasetsFolder)) {
+            try (java.util.stream.Stream<Path> files = Files.list(datasetsFolder)) {
+                files.filter(Files::isRegularFile)
+                        .filter(p -> p.getFileName().toString().endsWith(".tsv"))
+                        .sorted()
+                        .forEach(p -> readSamplesFile(p, samples));
+            }
+        }
+        return samples;
+    }
+
+    private void readSamplesFile(Path file, List<MlSample> samples) {
+        if (file == null || !Files.isRegularFile(file)) return;
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.isBlank()) continue;
@@ -657,11 +700,25 @@ public final class MlManager {
                 } catch (NumberFormatException ignored) {
                 }
             }
+        } catch (IOException ignored) {
         }
-        return samples;
     }
 
     private int countLines(Path file) {
+        int total = countLinesSingle(file);
+        if (datasetsFolder != null && Files.isDirectory(datasetsFolder)) {
+            try (java.util.stream.Stream<Path> files = Files.list(datasetsFolder)) {
+                total += files.filter(Files::isRegularFile)
+                        .filter(p -> p.getFileName().toString().endsWith(".tsv"))
+                        .mapToInt(this::countLinesSingle)
+                        .sum();
+            } catch (IOException ignored) {
+            }
+        }
+        return total;
+    }
+
+    private int countLinesSingle(Path file) {
         if (file == null || !Files.isRegularFile(file)) return 0;
         try (java.util.stream.Stream<String> lines = Files.lines(file, StandardCharsets.UTF_8)) {
             return (int) Math.min(Integer.MAX_VALUE, lines.count());
@@ -814,12 +871,14 @@ public final class MlManager {
     private static final class Recording {
         private final int label;
         private final long startedAt;
+        private final Path file;
         private int count;
         private volatile boolean active = true;
 
-        private Recording(int label, long startedAt) {
+        private Recording(int label, long startedAt, Path file) {
             this.label = label;
             this.startedAt = startedAt;
+            this.file = file;
         }
     }
 

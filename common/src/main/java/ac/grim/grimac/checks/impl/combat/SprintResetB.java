@@ -17,8 +17,10 @@ public class SprintResetB extends Check implements PacketReceiveListener {
     private int ticks;
     private int lastStopSprintTick = -100;
     private int lastAttackTick = -100;
+    private int lastFlagTick = -100;
     private boolean attackSinceStop;
     private double buffer;
+    private int recentCycles;
 
     public SprintResetB(GrimPlayer player) {
         super(player);
@@ -28,35 +30,51 @@ public class SprintResetB extends Check implements PacketReceiveListener {
     public void onPacketReceive(PacketReceiveEvent event) {
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
             ticks++;
-            if (ticks - lastStopSprintTick > 8) attackSinceStop = false;
+            if (ticks - lastStopSprintTick > 8) {
+                attackSinceStop = false;
+            }
+            if (ticks - lastFlagTick > 40) {
+                recentCycles = Math.max(0, recentCycles - 1);
+                lastFlagTick = ticks;
+            }
             return;
         }
+
         if (event.getPacketType() == PacketType.Play.Client.ENTITY_ACTION) {
             WrapperPlayClientEntityAction action = new WrapperPlayClientEntityAction(event);
-            if (action.getAction() == WrapperPlayClientEntityAction.Action.STOP_SPRINTING) {
-                if (player.isSprinting || player.lastSprinting) {
+            WrapperPlayClientEntityAction.Action type = action.getAction();
+            if (type == WrapperPlayClientEntityAction.Action.STOP_SPRINTING) {
+                if (shouldCount() && (player.isSprinting || player.lastSprinting)) {
                     lastStopSprintTick = ticks;
+                    attackSinceStop = false;
+                } else {
+                    attackSinceStop = false;
                 }
-                attackSinceStop = false;
                 return;
             }
-            if (action.getAction() == WrapperPlayClientEntityAction.Action.START_SPRINTING) {
+
+            if (type == WrapperPlayClientEntityAction.Action.START_SPRINTING) {
                 int window = ticks - lastStopSprintTick;
-                if (attackSinceStop && ticks - lastAttackTick <= 2 && window >= 2 && window <= 3) {
-                    if (shouldCount()) {
-                        buffer++;
-                        if (buffer > 10) {
-                            flagAndAlert("window=" + window);
+                boolean cycle = attackSinceStop && ticks - lastAttackTick <= 2 && window >= 1 && window <= 3;
+                if (cycle && shouldCount()) {
+                    recentCycles++;
+                    buffer += (recentCycles >= 6 ? 1.25 : 0.75);
+                    if (buffer > 40 && recentCycles >= 10) {
+                        if (flagAndAlert("window=" + window + " cycles=" + recentCycles)) {
+                            buffer = 20;
+                            recentCycles = 4;
                         }
                     }
                 } else {
-                    buffer = Math.max(0, buffer - 0.25);
+                    buffer = Math.max(0, buffer - 1.0);
+                    if (window > 6) recentCycles = Math.max(0, recentCycles - 1);
                     reward();
                 }
                 attackSinceStop = false;
             }
             return;
         }
+
         if (event.getPacketType() == PacketType.Play.Client.INTERACT_ENTITY) {
             WrapperPlayClientInteractEntity interact = new WrapperPlayClientInteractEntity(event);
             if (interact.getAction() != WrapperPlayClientInteractEntity.InteractAction.ATTACK) return;

@@ -63,8 +63,8 @@ public class ElytraK extends Check implements PacketReceiveListener {
         if (shouldModifyPackets()) {
             event.setCancelled(true);
             player.onPacketCancel();
+            player.dropElytraFromChestplate();
         }
-        player.dropElytraFromChestplate();
         player.getSetbackTeleportUtil().executeNonSimulatingForceResync();
     }
 }

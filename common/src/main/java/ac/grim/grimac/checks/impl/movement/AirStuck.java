@@ -324,15 +324,71 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
         maxDrop = Math.min(maxDrop, player.y - player.compensatedWorld.getMinHeight() - 2);
         if (!Double.isFinite(maxDrop) || maxDrop <= 0) return null;
 
-        // Use Grim's position, not the platform's: shapes come from the compensated world.
-        SimpleCollisionBox box = GetBoundingBox.getPlayerBoundingBox(player, player.x, player.y, player.z);
-        SimpleCollisionBox sweep = box.copy().expandToCoordinate(0, -maxDrop, 0);
+        SimpleCollisionBox startBox = GetBoundingBox.getPlayerBoundingBox(player, player.x, player.y, player.z);
+        double velX = player.predictedVelocity.isJump() ? player.predictedVelocity.vector.getX() : player.actualMovement.getX();
+        double velY = Math.min(0.0, player.actualMovement.getY());
+        double velZ = player.predictedVelocity.isJump() ? player.predictedVelocity.vector.getZ() : player.actualMovement.getZ();
+        if (!Double.isFinite(velX)) velX = 0;
+        if (!Double.isFinite(velY)) velY = 0;
+        if (!Double.isFinite(velZ)) velZ = 0;
+
+        SimpleCollisionBox sweep = startBox.copy().expandToCoordinate(velX * 20, -maxDrop, velZ * 20);
         if (!hasAcknowledgedChunks(sweep)) return null;
 
-        List<SimpleCollisionBox> collisions = new ArrayList<>();
-        Collisions.getCollisionBoxes(player, sweep, collisions, false);
-        Double y = findLandingY(box, maxDrop, collisions, requireLanding);
-        return y == null ? null : new Vector3d(player.x, y, player.z);
+        double x = player.x;
+        double y = player.y;
+        double z = player.z;
+        double gravity = Math.max(0.0, player.gravity);
+        int ticks = (int) Math.min(200L, Math.max(1L, Math.ceil(maxDrop / 0.1)));
+        boolean landed = false;
+
+        for (int i = 0; i < ticks; i++) {
+            velY = (velY - gravity) * 0.98F;
+            if (Math.abs(velY) < 0.003D) velY = 0;
+            double moveX = velX;
+            double moveY = velY;
+            double moveZ = velZ;
+
+            SimpleCollisionBox startStepBox = GetBoundingBox.getPlayerBoundingBox(player, x, y, z);
+            SimpleCollisionBox stepSweep = startStepBox.copy().expandToCoordinate(moveX, Math.min(0, moveY) - 0.1, moveZ);
+            List<SimpleCollisionBox> collisions = new ArrayList<>();
+            Collisions.getCollisionBoxes(player, stepSweep, collisions, false);
+            if (collisions.stream().anyMatch(obstacle -> obstacle.isIntersected(startStepBox))) return null;
+
+            SimpleCollisionBox box = startStepBox;
+            for (SimpleCollisionBox obstacle : collisions) moveY = obstacle.collideY(box, moveY);
+            box = box.offset(0, moveY, 0);
+            for (SimpleCollisionBox obstacle : collisions) moveX = obstacle.collideX(box, moveX);
+            box = box.offset(moveX, 0, 0);
+            for (SimpleCollisionBox obstacle : collisions) moveZ = obstacle.collideZ(box, moveZ);
+            box = box.offset(0, 0, moveZ);
+
+            x += moveX;
+            y += moveY;
+            z += moveZ;
+
+            boolean collidedY = Math.abs(moveY - velY) > 1.0E-5 && velY < 0;
+            boolean collidedX = Math.abs(moveX - velX) > 1.0E-5;
+            boolean collidedZ = Math.abs(moveZ - velZ) > 1.0E-5;
+            if (collidedX) velX = 0;
+            if (collidedZ) velZ = 0;
+            velX *= 0.91F;
+            velZ *= 0.91F;
+
+            if (collidedY) {
+                landed = true;
+                break;
+            }
+            if ((player.y - y) >= maxDrop) break;
+        }
+
+        if (requireLanding && !landed) return null;
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return null;
+        SimpleCollisionBox finalBox = GetBoundingBox.getPlayerBoundingBox(player, x, y, z);
+        List<SimpleCollisionBox> finalCollisions = new ArrayList<>();
+        Collisions.getCollisionBoxes(player, finalBox.copy().expand(0.01), finalCollisions, false);
+        if (finalCollisions.stream().anyMatch(obstacle -> obstacle.isIntersected(finalBox))) return null;
+        return new Vector3d(x, y, z);
     }
 
     private boolean hasAcknowledgedChunks(SimpleCollisionBox box) {

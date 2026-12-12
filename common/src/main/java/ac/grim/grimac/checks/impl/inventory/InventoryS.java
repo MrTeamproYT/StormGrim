@@ -27,14 +27,16 @@ public class InventoryS extends InventoryCheck implements PostPredictionListener
             return;
         }
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
-        if (!player.hasInventoryOpen || player.inVehicle()) return;
+        if ((!player.hasInventoryOpen && !player.isInventoryInteractionRecent(150)) || player.inVehicle()) return;
         if (player.gamemode == com.github.retrooper.packetevents.protocol.player.GameMode.CREATIVE
                 || player.gamemode == com.github.retrooper.packetevents.protocol.player.GameMode.SPECTATOR) return;
         if (player.compensatedEntities.self.isDead) return;
 
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
         WrapperPlayClientClickWindow.WindowClickType type = click.getWindowClickType();
-        if (type == WrapperPlayClientClickWindow.WindowClickType.QUICK_CRAFT) return;
+        if (type == WrapperPlayClientClickWindow.WindowClickType.QUICK_CRAFT
+                || type == WrapperPlayClientClickWindow.WindowClickType.SWAP
+                || type == WrapperPlayClientClickWindow.WindowClickType.PICKUP_ALL) return;
 
         clicksThisTick++;
         if (clicksThisTick <= 12) return;

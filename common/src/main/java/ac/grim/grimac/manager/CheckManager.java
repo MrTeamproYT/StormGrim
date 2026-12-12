@@ -36,6 +36,8 @@ import ac.grim.grimac.checks.impl.groundspoof.NoFall;
 import ac.grim.grimac.checks.impl.misc.ClientBrand;
 import ac.grim.grimac.checks.impl.misc.GhostBlockMitigation;
 import ac.grim.grimac.checks.impl.misc.AutoCartA;
+import ac.grim.grimac.checks.impl.misc.AutoRespawn;
+import ac.grim.grimac.checks.impl.misc.NoServerRotation;
 import ac.grim.grimac.checks.impl.misc.PacketLogger;
 import ac.grim.grimac.checks.impl.misc.Post;
 import ac.grim.grimac.checks.impl.misc.TransactionOrder;
@@ -129,6 +131,9 @@ public class CheckManager implements BasicReloadable {
                 .put(BadPacketsY.class, new BadPacketsY(player))
                 .put(BadPacketsZ.class, new BadPacketsZ(player))
                 .put(BadPacketsAB.class, new BadPacketsAB(player))
+                .put(BadPacketsAC.class, new BadPacketsAC(player))
+                .put(BadPacketsAD.class, new BadPacketsAD(player))
+                .put(BadPacketsAE.class, new BadPacketsAE(player))
                 .put(PacketOrderB.class, new PacketOrderB(player))
                 .put(PacketOrderC.class, new PacketOrderC(player))
                 .put(PacketOrderD.class, new PacketOrderD(player))
@@ -150,6 +155,8 @@ public class CheckManager implements BasicReloadable {
                 .put(AttackCooldownHandler.class, player.attackCooldown)
                 .put(TeamHandler.class, new TeamHandler(player))
                 .put(ClientBrand.class, new ClientBrand(player))
+                .put(AutoRespawn.class, new AutoRespawn(player))
+                .put(NoServerRotation.class, new NoServerRotation(player))
                 .put(NoFall.class, new NoFall(player))
                 .put(ExploitA.class, new ExploitA(player))
                 .put(ExploitB.class, new ExploitB(player))
@@ -197,6 +204,9 @@ public class CheckManager implements BasicReloadable {
                 .put(InventoryW.class, new InventoryW(player))
                 .put(InventoryX.class, new InventoryX(player))
                 .put(InventoryY.class, new InventoryY(player))
+                .put(InventoryZ.class, new InventoryZ(player))
+                .put(InventoryAA.class, new InventoryAA(player))
+                .put(InventoryAB.class, new InventoryAB(player))
                 .put(InventoryP.class, new InventoryP(player))
                 .put(AutoTotemB.class, new AutoTotemB(player))
                 .put(AutoSwapC.class, new AutoSwapC(player))
@@ -220,6 +230,7 @@ public class CheckManager implements BasicReloadable {
                 .put(SprintResetC.class, new SprintResetC(player))
                 .put(SprintResetD.class, new SprintResetD(player))
                 .put(SprintResetE.class, new SprintResetE(player))
+                .put(SprintResetF.class, new SprintResetF(player))
                 .put(AirStuck.class, new AirStuck(player))
                 .put(LagAbuse.class, new LagAbuse(player))
                 .put(CollisionAbuse.class, new CollisionAbuse(player))
@@ -249,6 +260,12 @@ public class CheckManager implements BasicReloadable {
                 .put(AuraA.class, new AuraA(player))
                 .put(AuraB.class, new AuraB(player))
                 .put(AuraC.class, new AuraC(player))
+                .put(AutoClickerA.class, new AutoClickerA(player))
+                .put(AutoClickerB.class, new AutoClickerB(player))
+                .put(AutoClickerC.class, new AutoClickerC(player))
+                .put(AutoClickerD.class, new AutoClickerD(player))
+                .put(AutoCrystalA.class, new AutoCrystalA(player))
+                .put(AutoCrystalB.class, new AutoCrystalB(player))
                 .put(AutoClickerL.class, new AutoClickerL(player))
                 .put(AutoMace.class, new AutoMace(player))
                 .put(AuraNoSwing.class, new AuraNoSwing(player))
@@ -316,6 +333,7 @@ public class CheckManager implements BasicReloadable {
                 .put(AirLiquidPlace.class, new AirLiquidPlace(player))
                 .put(AutoCartA.class, new AutoCartA(player))
                 .put(MultiPlace.class, new MultiPlace(player))
+                .put(FastPlaceA.class, new FastPlaceA(player))
                 .put(MultiActionsF.class, new MultiActionsF(player))
                 .put(MultiActionsG.class, new MultiActionsG(player))
                 .put(BadPacketsH.class, new BadPacketsH(player))

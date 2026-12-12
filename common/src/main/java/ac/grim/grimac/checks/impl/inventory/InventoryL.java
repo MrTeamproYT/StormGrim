@@ -7,7 +7,7 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
 
-@CheckData(name = "InventoryL", configName = "InventoryL", setback = 3, description = "Clicked inventory while moving", experimental = true)
+@CheckData(name = "InventoryL", stableKey = "grim.inventory.click_move", configName = "InventoryL", setback = 3, description = "Clicked inventory while moving", experimental = true)
 public class InventoryL extends InventoryCheck {
     private double buffer;
     private long lastJumpTime;
@@ -23,14 +23,15 @@ public class InventoryL extends InventoryCheck {
     public void onPacketReceive(final PacketReceiveEvent event) {
         super.onPacketReceive(event);
 
-        if (!player.hasInventoryOpen) {
+        boolean open = player.hasInventoryOpen || player.isInventoryInteractionRecent(150);
+        if (!open) {
             wasInventoryOpen = false;
             buffer = Math.max(0, buffer - 0.25);
             return;
         }
 
         if (!wasInventoryOpen) {
-            inventoryOpenTime = System.currentTimeMillis();
+            inventoryOpenTime = player.hasInventoryOpen ? player.lastInventoryOpen : (player.lastInventoryClickAt > 0 ? player.lastInventoryClickAt : System.currentTimeMillis());
             wasInventoryOpen = true;
         }
 
@@ -56,12 +57,7 @@ public class InventoryL extends InventoryCheck {
             return;
         }
 
-        if (now - lastClickTime < 250) {
-            lastClickTime = now;
-            buffer = Math.max(0, buffer - 0.35);
-            reward();
-            return;
-        }
+        lastClickTime = now;
 
         boolean airborne = !player.onGround || !player.lastOnGround;
         if (player.predictedVelocity.isJump() && player.lastOnGround) {

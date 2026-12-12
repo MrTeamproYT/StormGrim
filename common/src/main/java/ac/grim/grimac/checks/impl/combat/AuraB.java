@@ -10,12 +10,14 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientIn
 
 import java.util.Locale;
 
-@CheckData(name = "AuraB", description = "Consistent attack cadence", experimental = true)
+@CheckData(name = "AuraB", stableKey = "grim.combat.aura.b", description = "Consistent attack cadence", experimental = true)
 public class AuraB extends Check implements PacketReceiveListener {
     private final long[] deltas = new long[8];
     private int index;
     private int count;
     private long lastHitAt;
+    private float lastDy;
+    private float lastDp;
     private double buffer;
 
     public AuraB(GrimPlayer player) {
@@ -24,6 +26,14 @@ public class AuraB extends Check implements PacketReceiveListener {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
+        if (event.getPacketType() == PacketType.Play.Client.PLAYER_ROTATION || event.getPacketType() == PacketType.Play.Client.PLAYER_POSITION_AND_ROTATION) {
+            float dy = Math.abs(player.yaw - player.lastYaw);
+            float dp = Math.abs(player.pitch - player.lastPitch);
+            if (dy > 180f) dy = 360f - dy;
+            lastDy = dy;
+            lastDp = dp;
+            return;
+        }
         if (event.getPacketType() != PacketType.Play.Client.INTERACT_ENTITY) return;
         WrapperPlayClientInteractEntity interact = new WrapperPlayClientInteractEntity(event);
         if (interact.getAction() != WrapperPlayClientInteractEntity.InteractAction.ATTACK) return;
@@ -56,13 +66,13 @@ public class AuraB extends Check implements PacketReceiveListener {
         boolean fast = mean <= 180.0;
         boolean veryConsistent = sd <= 12.0;
         boolean consistent = sd <= 25.0;
-        boolean rotating = Math.abs(player.yaw - player.lastYaw) > 0.5f || Math.abs(player.pitch - player.lastPitch) > 0.5f;
+        boolean rotating = lastDy > 0.5f || lastDp > 0.5f;
 
         if (fast && rotating && (veryConsistent || (consistent && mean <= 120.0))) {
             buffer += veryConsistent ? 1.0 : 0.5;
-            if (buffer > 2.5) {
-                if (flagAndAlert(String.format(Locale.ROOT, "mean=%.1fms sd=%.1fms n=%d rot=%s buf=%.2f", mean, sd, count, rotating, buffer))) {
-                    buffer = 1.25;
+            if (buffer > 3.5) {
+                if (flagAndAlert(String.format(Locale.ROOT, "mean=%.1fms sd=%.1fms n=%d dy=%.2f dp=%.2f buf=%.2f", mean, sd, count, lastDy, lastDp, buffer))) {
+                    buffer = 1.75;
                 }
             }
         } else {

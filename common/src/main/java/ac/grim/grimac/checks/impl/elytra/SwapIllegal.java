@@ -12,7 +12,10 @@ import com.github.retrooper.packetevents.protocol.player.DiggingAction;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
 import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientHeldItemChange;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerDigging;
+import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes;
 
 import java.util.Locale;
 
@@ -40,6 +43,8 @@ public class SwapIllegal extends InventoryCheck {
     private boolean digging;
     private Vector3i diggingPos;
     private long diggingStartMs;
+    private long lastHeldItemChangeAt;
+    private double crystalSwapBuffer;
 
     public SwapIllegal(GrimPlayer player) {
         super(player);
@@ -47,6 +52,57 @@ public class SwapIllegal extends InventoryCheck {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
+        if (event.getPacketType() == PacketType.Play.Client.HELD_ITEM_CHANGE) {
+            lastHeldItemChangeAt = System.currentTimeMillis();
+            return;
+        }
+        if (event.getPacketType() == PacketType.Play.Client.INTERACT_ENTITY) {
+            WrapperPlayClientInteractEntity interact = new WrapperPlayClientInteractEntity(event);
+            if (interact.getAction() == WrapperPlayClientInteractEntity.InteractAction.ATTACK) {
+                ac.grim.grimac.utils.data.packetentity.PacketEntity entity = player.compensatedEntities.entityMap.get(interact.getEntityId());
+                if (entity != null && entity.getType() == EntityTypes.END_CRYSTAL && lastHeldItemChangeAt > 0) {
+                    long delta = System.currentTimeMillis() - lastHeldItemChangeAt;
+                    if (delta >= 0 && delta <= 50L) {
+                        crystalSwapBuffer += 1.0;
+                        if (crystalSwapBuffer > 2.0 && flagAndAlert("crystal-swap attack dt=" + delta + "ms")) {
+                            if (shouldModifyPackets()) {
+                                event.setCancelled(true);
+                                player.onPacketCancel();
+                            }
+                            player.dropHeldEndCrystals();
+                            crystalSwapBuffer = 1.0;
+                        }
+                    } else {
+                        crystalSwapBuffer = Math.max(0, crystalSwapBuffer - 0.25);
+                    }
+                }
+            }
+            return;
+        }
+        if (event.getPacketType() == PacketType.Play.Client.PLAYER_BLOCK_PLACEMENT || event.getPacketType() == PacketType.Play.Client.USE_ITEM) {
+            if (lastHeldItemChangeAt > 0) {
+                ItemStack main = player.inventory.getHeldItem();
+                ItemStack off = player.inventory.getOffHand();
+                boolean holdingCrystal = (main != null && main.getType() == ItemTypes.END_CRYSTAL) || (off != null && off.getType() == ItemTypes.END_CRYSTAL);
+                if (holdingCrystal) {
+                    long delta = System.currentTimeMillis() - lastHeldItemChangeAt;
+                    if (delta >= 0 && delta <= 50L) {
+                        crystalSwapBuffer += 1.0;
+                        if (crystalSwapBuffer > 2.0 && flagAndAlert("crystal-swap place dt=" + delta + "ms")) {
+                            if (shouldModifyPackets()) {
+                                event.setCancelled(true);
+                                player.onPacketCancel();
+                            }
+                            player.dropHeldEndCrystals();
+                            crystalSwapBuffer = 1.0;
+                        }
+                    } else {
+                        crystalSwapBuffer = Math.max(0, crystalSwapBuffer - 0.25);
+                    }
+                }
+            }
+            return;
+        }
         if (event.getPacketType() == PacketType.Play.Client.PLAYER_DIGGING) {
             WrapperPlayClientPlayerDigging dig = new WrapperPlayClientPlayerDigging(event);
             DiggingAction action = dig.getAction();
@@ -365,9 +421,9 @@ public class SwapIllegal extends InventoryCheck {
                 player.onPacketCancel();
                 player.inventory.needResend = true;
                 closeInventory();
+                player.dropElytraFromChestplate();
             }
             player.blockInventoryInteractions();
-            player.dropElytraFromChestplate();
             if (!alerted) {
                 reward();
             }

@@ -650,9 +650,13 @@ public class PredictionEngine {
         } else {
             // Window residual for tick-skip; capped so stale window can't unlock full KB burst
             EntityPushSimulator.PushRange push = player.uncertaintyHandler.pushRange;
-            double residual = Math.min(avgColliding * 0.08, 0.025);
-            // floor at the vanilla per-axis push cap when a pushable entity was recently near (lag-comp overlap misses at high ping)
-            if (player.uncertaintyHandler.lastPushableNear.hasOccurredSince(3)) residual = Math.max(residual, 0.05);
+            double residual = Math.min(avgColliding * 0.08, push.isEmpty() ? 0.02 : 0.025);
+            // floor at the vanilla per-axis push cap when a pushable entity was recently near and push was actually simulated
+            if (!push.isEmpty() && player.uncertaintyHandler.lastPushableNear.hasOccurredSince(3)) {
+                residual = Math.max(residual, 0.05);
+            } else if (player.uncertaintyHandler.lastPushableNear.hasOccurredSince(3)) {
+                residual = Math.max(residual, 0.025);
+            }
             terms[UncertaintyHandler.TERM_ENTITY_PUSH] = Math.max(
                     Math.max(residual, push.maxX), Math.max(-push.minX, Math.max(push.maxZ, -push.minZ)));
             Vector3dm minNoPush = min.clone();

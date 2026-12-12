@@ -27,6 +27,7 @@ public class AutoMace extends Check implements PacketReceiveListener {
     private int consistentFallSamples;
     private int tightSwapSamples;
     private int quickSwapBackSamples;
+    private boolean lastHeldWasMace;
 
     public AutoMace(GrimPlayer player) {
         super(player);
@@ -44,10 +45,15 @@ public class AutoMace extends Check implements PacketReceiveListener {
             ItemType held = player.inventory.getHeldItem().getType();
             if (held == ItemTypes.MACE) {
                 lastMaceSelect = now;
-                if (lastHit > 0 && now - lastHit <= 200L) quickSwapBackSamples++;
+                if (lastHit > 0 && now - lastHit <= 250L) quickSwapBackSamples = Math.min(6, quickSwapBackSamples + 1);
+                else quickSwapBackSamples = Math.max(0, quickSwapBackSamples - 1);
+                lastHeldWasMace = true;
             } else {
                 lastNonMaceSelect = now;
-                if (lastHit > 0 && now - lastHit <= 200L) quickSwapBackSamples++;
+                if (lastHeldWasMace && lastHit > 0 && now - lastHit <= 200L) quickSwapBackSamples = Math.min(6, quickSwapBackSamples + 2);
+                else if (lastHit > 0 && now - lastHit <= 250L) quickSwapBackSamples = Math.min(6, quickSwapBackSamples + 1);
+                else quickSwapBackSamples = Math.max(0, quickSwapBackSamples - 1);
+                lastHeldWasMace = false;
             }
             return;
         }
@@ -114,22 +120,23 @@ public class AutoMace extends Check implements PacketReceiveListener {
         if (fallDistance >= 3.0D && quickSwap) gain += 0.25;
 
         if (gain <= 0.0) {
-            buffer = Math.max(0, buffer - 0.25);
+            buffer = Math.max(0, buffer - 0.35);
         } else {
             buffer += gain;
         }
 
-        boolean strongPattern = tightSwapSamples >= 2 && quickSwap && (windChargeCombo || consistentFallSamples >= 2 || swapBackSoon);
-        boolean burstPattern = hitsInWindow >= 3 && consistentFallSamples >= 2 && (quickSwap || windChargeCombo);
-        if (buffer >= 4.0 && (strongPattern || burstPattern)) {
+        boolean strongPattern = tightSwapSamples >= 3 && quickSwap && (windChargeCombo || consistentFallSamples >= 2 || swapBackSoon);
+        boolean burstPattern = hitsInWindow >= 3 && consistentFallSamples >= 3 && quickSwap && tightSwapSamples >= 2;
+        if (buffer >= 5.0 && (strongPattern || burstPattern)) {
             if (flagAndAlert("fall=" + format(fallDistance) + " swap=" + sinceSwap + "ms wind=" + sinceWind + "ms hit=" + sinceHit + "ms hits=" + hitsInWindow + " cons=" + consistentFallSamples + " swaps=" + tightSwapSamples + " back=" + quickSwapBackSamples)) {
                 buffer = 2.5;
             }
+        } else if (gain <= 0.0) {
+            reward();
         }
 
         lastFallDistance = fallDistance;
         lastHit = now;
-        reward();
     }
 
 

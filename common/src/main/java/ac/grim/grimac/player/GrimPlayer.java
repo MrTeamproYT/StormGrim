@@ -198,6 +198,102 @@ public class GrimPlayer implements GrimUser {
         inventoryMovementBlockedUntil = until;
     }
 
+    public void dropTotemsFromHands() {
+        GrimAPI.INSTANCE.getScheduler().getEntityScheduler().run(platformPlayer, GrimAPI.INSTANCE.getGrimPlugin(), () -> {
+            try {
+                Object nativePlayer = platformPlayer == null ? null : platformPlayer.getNative();
+                if (nativePlayer == null) return;
+                Class<?> craftPlayerClass = nativePlayer.getClass();
+                Object inventory = craftPlayerClass.getMethod("getInventory").invoke(nativePlayer);
+                if (inventory == null) return;
+                Class<?> itemStackClass = null;
+                Object main = inventory.getClass().getMethod("getItemInMainHand").invoke(inventory);
+                Object off = inventory.getClass().getMethod("getItemInOffHand").invoke(inventory);
+                java.util.List<Object> toDrop = new java.util.ArrayList<>();
+                if (main != null) {
+                    itemStackClass = main.getClass();
+                    Object type = main.getClass().getMethod("getType").invoke(main);
+                    if (type != null && "TOTEM_OF_UNDYING".equals(String.valueOf(type))) {
+                        inventory.getClass().getMethod("setItemInMainHand", itemStackClass).invoke(inventory, new Object[]{null});
+                        toDrop.add(main);
+                    }
+                }
+                if (off != null) {
+                    if (itemStackClass == null) itemStackClass = off.getClass();
+                    Object type = off.getClass().getMethod("getType").invoke(off);
+                    if (type != null && "TOTEM_OF_UNDYING".equals(String.valueOf(type))) {
+                        inventory.getClass().getMethod("setItemInOffHand", itemStackClass).invoke(inventory, new Object[]{null});
+                        toDrop.add(off);
+                    }
+                }
+                if (toDrop.isEmpty()) return;
+                Object world = craftPlayerClass.getMethod("getWorld").invoke(nativePlayer);
+                Object loc = craftPlayerClass.getMethod("getEyeLocation").invoke(nativePlayer);
+                Object direction = loc.getClass().getMethod("getDirection").invoke(loc);
+                Object normalized = direction.getClass().getMethod("normalize").invoke(direction);
+                Object multiplied = normalized.getClass().getMethod("multiply", double.class).invoke(normalized, 0.35D);
+                for (Object stack : toDrop) {
+                    Object drop = world.getClass().getMethod("dropItemNaturally", loc.getClass(), itemStackClass).invoke(world, loc, stack);
+                    if (drop != null) {
+                        try {
+                            drop.getClass().getMethod("setVelocity", multiplied.getClass()).invoke(drop, multiplied);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }, null);
+    }
+
+    public void dropHeldEndCrystals() {
+        GrimAPI.INSTANCE.getScheduler().getEntityScheduler().run(platformPlayer, GrimAPI.INSTANCE.getGrimPlugin(), () -> {
+            try {
+                Object nativePlayer = platformPlayer == null ? null : platformPlayer.getNative();
+                if (nativePlayer == null) return;
+                Class<?> craftPlayerClass = nativePlayer.getClass();
+                Object inventory = craftPlayerClass.getMethod("getInventory").invoke(nativePlayer);
+                if (inventory == null) return;
+                Class<?> itemStackClass = null;
+                Object main = inventory.getClass().getMethod("getItemInMainHand").invoke(inventory);
+                Object off = inventory.getClass().getMethod("getItemInOffHand").invoke(inventory);
+                java.util.List<Object> toDrop = new java.util.ArrayList<>();
+                if (main != null) {
+                    itemStackClass = main.getClass();
+                    Object type = main.getClass().getMethod("getType").invoke(main);
+                    if (type != null && "END_CRYSTAL".equals(String.valueOf(type))) {
+                        inventory.getClass().getMethod("setItemInMainHand", itemStackClass).invoke(inventory, new Object[]{null});
+                        toDrop.add(main);
+                    }
+                }
+                if (off != null) {
+                    if (itemStackClass == null) itemStackClass = off.getClass();
+                    Object type = off.getClass().getMethod("getType").invoke(off);
+                    if (type != null && "END_CRYSTAL".equals(String.valueOf(type))) {
+                        inventory.getClass().getMethod("setItemInOffHand", itemStackClass).invoke(inventory, new Object[]{null});
+                        toDrop.add(off);
+                    }
+                }
+                if (toDrop.isEmpty()) return;
+                Object world = craftPlayerClass.getMethod("getWorld").invoke(nativePlayer);
+                Object loc = craftPlayerClass.getMethod("getEyeLocation").invoke(nativePlayer);
+                Object direction = loc.getClass().getMethod("getDirection").invoke(loc);
+                Object normalized = direction.getClass().getMethod("normalize").invoke(direction);
+                Object multiplied = normalized.getClass().getMethod("multiply", double.class).invoke(normalized, 0.35D);
+                for (Object stack : toDrop) {
+                    Object drop = world.getClass().getMethod("dropItemNaturally", loc.getClass(), itemStackClass).invoke(world, loc, stack);
+                    if (drop != null) {
+                        try {
+                            drop.getClass().getMethod("setVelocity", multiplied.getClass()).invoke(drop, multiplied);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }, null);
+    }
+
     public void dropElytraFromChestplate() {
         GrimAPI.INSTANCE.getScheduler().getEntityScheduler().execute(platformPlayer, GrimAPI.INSTANCE.getGrimPlugin(), () -> {
             try {
@@ -300,6 +396,14 @@ public class GrimPlayer implements GrimUser {
     public long lastInventoryCloseAt;
     public long lastInventoryClickAt;
     public long inventoryInteractionUntil;
+
+    public boolean isInventoryInteractionRecent() {
+        return inventoryInteractionUntil > System.currentTimeMillis();
+    }
+
+    public boolean isInventoryInteractionRecent(long windowMs) {
+        return System.currentTimeMillis() - lastInventoryClickAt <= windowMs;
+    }
     public ac.grim.grimac.utils.inventory.InventoryDesyncStatus inventoryDesyncStatus = ac.grim.grimac.utils.inventory.InventoryDesyncStatus.NOT_DESYNCED;
     public final @NotNull AtomicInteger cancelledPackets = new AtomicInteger(0);
     public @NotNull MainSupportingBlockData mainSupportingBlockData = MainSupportingBlockData.AIR_OFF_GROUND;

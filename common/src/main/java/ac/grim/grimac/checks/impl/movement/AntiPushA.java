@@ -119,38 +119,70 @@ public class AntiPushA extends Check implements PostPredictionListener {
         boolean jumping = !player.onGround || !player.lastOnGround;
         boolean sneaking = player.isSneaking;
         boolean still = horizontalSq < 0.0001;
+        boolean nearlyStill = horizontalSq < 0.0016;
 
-        int requiredTicks = moving ? 10 : 16;
+        int requiredTicks = moving ? 18 : 28;
         if (collisions > 1) requiredTicks -= 2;
-        if (deepOverlapTicks >= 6) requiredTicks -= 1;
-        if (overlapTicks < requiredTicks || noSeparationTicks < Math.max(6, requiredTicks - 2)) return;
+        if (deepOverlapTicks >= 8) requiredTicks -= 1;
+        if (centerLockTicks >= 8) requiredTicks -= 1;
+        if (still && deepOverlapTicks >= 10) requiredTicks -= 2;
+        requiredTicks = Math.max(14, requiredTicks);
+        if (overlapTicks < requiredTicks || noSeparationTicks < Math.max(10, requiredTicks - 4)) {
+            buffer = Math.max(0, buffer - 0.20);
+            return;
+        }
+        if (collisions <= 1 && still) {
+            buffer = Math.max(0, buffer - 0.25);
+            return;
+        }
 
         double speedWeight = 0.0;
         if (moving) {
             double normal = sneaking ? 0.08 : (sprinting ? 0.26 : 0.2);
             if (jumping && sprinting) normal = 0.3;
             else if (jumping) normal = 0.22;
-            if (horizontal >= normal) speedWeight += 0.25;
-            if (horizontal >= normal + 0.05) speedWeight += 0.15;
+            if (horizontal >= normal) speedWeight += 0.10;
+            if (horizontal >= normal + 0.08) speedWeight += 0.10;
         }
 
-        double weight = (moving ? 0.40 : 0.30) + Math.min(0.35, maxOverlap * 0.4) + speedWeight;
-        if (collisions > 1) weight += 0.20 + Math.min(0.20, (collisions - 1) * 0.10);
-        if (deepOverlapTicks >= 6) weight += 0.15;
-        if (centerLockTicks >= 6 && moving) weight += 0.20;
-        if (still && deepOverlapTicks >= 8) weight += 0.20;
-        if (jumping && still && overlapTicks >= 8) weight += 0.10;
-        if (sprinting && moving && noSeparationTicks >= 10) weight += 0.10;
+        double weight = (moving ? 0.15 : 0.10) + Math.min(0.20, maxOverlap * 0.20) + speedWeight;
+        if (collisions > 1) weight += 0.10 + Math.min(0.10, (collisions - 1) * 0.05);
+        if (deepOverlapTicks >= 8) weight += 0.05;
+        if (centerLockTicks >= 8 && moving) weight += 0.10;
+        if (nearlyStill && deepOverlapTicks >= 8 && centerLockTicks >= 8 && collisions > 1) weight += 0.10;
+        if (jumping && still && overlapTicks >= 12) weight += 0.0;
+        if (sprinting && moving && noSeparationTicks >= 12) weight += 0.05;
+        if (noSeparationTicks >= 16 && maxOverlap >= 0.20 && moving) weight += 0.10;
+
+        double offset = predictionComplete.getOffset();
+        boolean pushExpected = player.uncertaintyHandler.pushRange != null && !player.uncertaintyHandler.pushRange.isEmpty();
+        double expectedPush = pushExpected ? Math.max(Math.max(player.uncertaintyHandler.pushRange.maxX, -player.uncertaintyHandler.pushRange.minX),
+                Math.max(player.uncertaintyHandler.pushRange.maxZ, -player.uncertaintyHandler.pushRange.minZ)) : 0.0;
+        boolean simulationMismatch = pushExpected && noSeparationTicks >= 12 && deepOverlapTicks >= 10
+                && moving
+                && horizontal <= Math.max(0.02, expectedPush * 0.20)
+                && offset > Math.max(0.06, expectedPush * 0.75);
+        if (simulationMismatch) {
+            weight += 0.25;
+            buffer += 0.75;
+            if (buffer > 8.0 && flagAndAlert("sim ticks=" + overlapTicks + " sep=" + noSeparationTicks + " deep=" + deepOverlapTicks
+                    + " center=" + centerLockTicks + " overlap=" + fmt(maxOverlap) + " c=" + collisions + " cd=" + fmt(minCenterDist)
+                    + " spd=" + fmt(horizontal) + " expected=" + fmt(expectedPush) + " off=" + fmt(offset))) {
+                setbackIfAboveSetbackVL();
+                buffer = 4.0;
+                return;
+            }
+        }
 
         buffer += weight;
-        if (buffer > 10.0) {
+        if (buffer > 12.0) {
             if (flagAndAlert("ticks=" + overlapTicks + " sep=" + noSeparationTicks + " deep=" + deepOverlapTicks + " center=" + centerLockTicks
                     + " overlap=" + fmt(maxOverlap) + " c=" + collisions + " cd=" + fmt(minCenterDist) + " spd=" + fmt(horizontal)
                     + " spr=" + sprinting + " jump=" + jumping + " snk=" + sneaking)) {
                 setbackIfAboveSetbackVL();
-                buffer = 4.0;
+                buffer = 6.0;
             } else {
-                buffer = Math.min(buffer, 10.0);
+                buffer = Math.min(buffer, 12.0);
             }
         }
     }

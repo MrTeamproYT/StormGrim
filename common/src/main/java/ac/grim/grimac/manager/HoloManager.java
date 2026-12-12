@@ -36,6 +36,7 @@ public class HoloManager {
     private volatile boolean enabled = true;
     private volatile int updateTicks = 1;
     private volatile double heightOffset = 2.35;
+    private volatile double lineSpacing = 0.28;
     private volatile long windowMs = 10L * 60L * 1000L;
     private volatile long recentFlagMs = 5000L;
     private volatile int orangeFlags = 3;
@@ -43,6 +44,9 @@ public class HoloManager {
     private volatile String prefix = "AVG ";
     private volatile String mlPrefix = "AVG ML ";
     private volatile int teammateLines = 3;
+    private volatile String lineAvg = "{anim}{prefix}&f{avg}% {bar}";
+    private volatile String lineMl = "&b◆ &7ML: &f{ml}%";
+    private volatile String lineTeammate = "&8• &7{name} &f{chance}%";
 
     public boolean toggle(UUID viewer) {
         loadConfigIfNeeded();
@@ -119,8 +123,8 @@ public class HoloManager {
 
     public void onQuit(UUID uuid) {
         disable(uuid);
-        for (ViewerState state : viewers.values()) {
-            remove(uuid, state, uuid);
+        for (Map.Entry<UUID, ViewerState> entry : viewers.entrySet()) {
+            remove(entry.getKey(), entry.getValue(), uuid);
         }
     }
 
@@ -140,7 +144,7 @@ public class HoloManager {
         for (int i = 0; i < lines.size(); i++) {
             int id = entityIds.get(i);
             double x = target.x;
-            double y = target.y + heightOffset - i * 0.28;
+            double y = target.y + heightOffset - i * lineSpacing;
             double z = target.z;
             if (i >= existing) {
                 spawn(viewer, id, x, y, z, lines.get(i));
@@ -177,12 +181,50 @@ public class HoloManager {
         double ml = MlManager.INSTANCE.averageScore(target.getUniqueId());
         String mlColor = ml >= 70.0 ? "\u00A7c" : ml >= 40.0 ? "\u00A7e" : "\u00A7a";
         String bar = avgBar(avgPercent, now);
-        lines.add(color + anim + prefix + avgColor + avgPercent + "% " + bar + color + anim);
-        lines.add(mlColor + mlPrefix + MlManager.percent(ml));
+        String mlText = MlManager.percent(ml);
+        lines.add(colorize(formatLine(lineAvg, color, anim, avgColor, avgPercent, bar, mlColor, mlText, "", "")));
+        lines.add(colorize(formatLine(lineMl, color, anim, avgColor, avgPercent, bar, mlColor, mlText, "", "")));
         for (MlManager.Teammate teammate : MlManager.INSTANCE.teammates(target.getUniqueId(), teammateLines)) {
-            lines.add("\u00A77" + teammate.name() + " \u00A7f" + MlManager.percent(teammate.confidence()));
+            lines.add(colorize(formatLine(lineTeammate, color, anim, avgColor, avgPercent, bar, mlColor, mlText, teammate.name(), MlManager.percent(teammate.confidence()))));
         }
         return lines;
+    }
+
+    private String formatLine(String template, String color, String anim, String avgColor, int avgPercent, String bar, String mlColor, String ml, String teammate, String chance) {
+        String t = template == null ? "" : template;
+        return t.replace("{anim}", anim)
+                .replace("{prefix}", prefix)
+                .replace("{ml-prefix}", mlPrefix)
+                .replace("{avg_color}", avgColor)
+                .replace("{avg}", String.valueOf(avgPercent))
+                .replace("{bar}", bar)
+                .replace("{ml_color}", mlColor)
+                .replace("{ml}", ml)
+                .replace("{name}", teammate == null ? "" : teammate)
+                .replace("{chance}", chance == null ? "" : chance)
+                .replace("{color}", color);
+    }
+
+    private String colorize(String text) {
+        if (text == null || text.isEmpty()) return "";
+        StringBuilder out = new StringBuilder(text.length());
+        char[] chars = text.toCharArray();
+        for (int i = 0; i < chars.length; i++) {
+            char c = chars[i];
+            if (c == '&' && i + 1 < chars.length && isColorCode(chars[i + 1])) {
+                out.append('\u00A7');
+                out.append(Character.toLowerCase(chars[i + 1]));
+                i++;
+            } else {
+                out.append(c);
+            }
+        }
+        return out.toString();
+    }
+
+    private boolean isColorCode(char c) {
+        char l = Character.toLowerCase(c);
+        return (l >= '0' && l <= '9') || (l >= 'a' && l <= 'k') || (l >= 'm' && l <= 'o') || l == 'r' || l == 'x';
     }
 
     private String pulse(long now) {
@@ -263,13 +305,17 @@ public class HoloManager {
                             "enabled: true",
                             "update-ticks: 1",
                             "height-offset: 2.35",
+                            "line-spacing: 0.28",
                             "window-ms: 600000",
                             "recent-flag-ms: 5000",
                             "orange-flags: 3",
                             "red-flags: 8",
                             "show-prefix: \"AVG \"",
                             "ml-prefix: \"AVG ML \"",
-                            "teammate-lines: 3"
+                            "teammate-lines: 3",
+                            "line-avg: \"{anim}{prefix}&f{avg}% {bar}\"",
+                            "line-ml: \"&b◆ &7ML: &f{ml}%\"",
+                            "line-teammate: \"&8• &7{name} &f{chance}%\""
                     ), StandardCharsets.UTF_8);
                 } catch (Exception ignored) {
                     return;
@@ -289,6 +335,7 @@ public class HoloManager {
                     case "enabled" -> enabled = Boolean.parseBoolean(value);
                     case "update-ticks" -> updateTicks = Math.max(1, Integer.parseInt(value));
                     case "height-offset" -> heightOffset = Double.parseDouble(value);
+                    case "line-spacing" -> lineSpacing = Math.max(0.15, Math.min(0.6, Double.parseDouble(value)));
                     case "window-ms" -> windowMs = Math.max(1000L, Long.parseLong(value));
                     case "recent-flag-ms" -> recentFlagMs = Math.max(0L, Long.parseLong(value));
                     case "orange-flags" -> orangeFlags = Math.max(0, Integer.parseInt(value));
@@ -296,6 +343,9 @@ public class HoloManager {
                     case "show-prefix" -> prefix = value;
                     case "ml-prefix" -> mlPrefix = value;
                     case "teammate-lines" -> teammateLines = Math.max(0, Math.min(10, Integer.parseInt(value)));
+                    case "line-avg" -> lineAvg = value;
+                    case "line-ml" -> lineMl = value;
+                    case "line-teammate" -> lineTeammate = value;
                     default -> {
                     }
                 }

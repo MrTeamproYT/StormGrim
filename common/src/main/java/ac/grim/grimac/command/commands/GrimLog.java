@@ -8,6 +8,10 @@ import ac.grim.grimac.platform.api.sender.Sender;
 import ac.grim.grimac.utils.anticheat.LogUtil;
 import ac.grim.grimac.utils.anticheat.MessageUtil;
 import ac.grim.grimac.utils.common.arguments.CommonGrimArguments;
+import ac.grim.grimac.events.packets.PacketInventoryLogger;
+import ac.grim.grimac.platform.api.command.PlayerSelector;
+import ac.grim.grimac.platform.api.manager.cloud.CloudPlatformCommandArguments;
+import ac.grim.grimac.player.GrimPlayer;
 import org.incendo.cloud.Command;
 import org.incendo.cloud.CommandManager;
 import org.incendo.cloud.context.CommandContext;
@@ -102,6 +106,13 @@ public class GrimLog implements BuildableCommand {
                 .permission("grim.log")
                 .required("range", StringParser.stringParser())
                 .handler(this::handleLogRange));
+
+        commandManager.command(commandManager.commandBuilder("grim", "grimac")
+                .literal("log", "logs")
+                .literal("packets")
+                .permission("grim.log")
+                .required("target", arguments.singlePlayerSelectorParser())
+                .handler(this::handleLogPackets));
     }
 
     private void handleLog(@NotNull CommandContext<Sender> context) {
@@ -144,6 +155,22 @@ public class GrimLog implements BuildableCommand {
         }
 
         sendLogAsync(sender, combined.toString(), string -> {}, "text/yaml");
+    }
+
+    private void handleLogPackets(@NotNull CommandContext<Sender> context) {
+        Sender sender = context.sender();
+        PlayerSelector selector = context.get("target");
+        GrimPlayer target = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(selector.getSinglePlayer().getUniqueId());
+        if (target == null) {
+            sender.sendMessage(MessageUtil.getParsedComponent(sender, "player-not-found", "%prefix% &cPlayer is exempt or offline!"));
+            return;
+        }
+        boolean enabled = PacketInventoryLogger.toggle(target);
+        String file = PacketInventoryLogger.getCurrentFile(target) != null ? PacketInventoryLogger.getCurrentFile(target).getPath() : "plugins/StormGrim/logs/inventory-" + target.getName() + "-*.log";
+        String msg = enabled
+                ? "%prefix% &fInventory packet logging &aenabled&f for &b" + target.getName() + "&f. File: &7" + file
+                : "%prefix% &fInventory packet logging &cdisabled&f for &b" + target.getName() + "&f.";
+        sender.sendMessage(MessageUtil.miniMessage(MessageUtil.replacePlaceholders(sender, msg)));
     }
 
     private void handleLogRange(@NotNull CommandContext<Sender> context) {

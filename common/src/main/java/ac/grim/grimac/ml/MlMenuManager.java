@@ -175,17 +175,17 @@ public final class MlMenuManager {
             MlManager.PlayerInfo info = infos.get(start + i);
             GrimPlayer target = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(info.uuid());
             List<String> lore = new ArrayList<>();
-            lore.add("&7Flags: &f" + info.flags());
-            lore.add("&7Last 60s: &f" + info.recentFlags());
-            lore.add("&7AVG ML: &b" + MlManager.percent(info.averageScore()));
-            lore.add("&7Current ML: &b" + MlManager.percent(info.score()));
-            lore.add("&7Data quality: &f" + MlManager.percent(info.dataQuality()));
-            lore.add("&7Top check: &f" + info.topCheck());
+            lore.add("&8◆ &7Флаги: &f" + info.flags());
+            lore.add("&8◆ &7За 60с: &f" + info.recentFlags());
+            lore.add("&8◆ &7AVG ML: &b" + MlManager.percent(info.averageScore()) + "&7%");
+            lore.add("&8◆ &7ML сейчас: &b" + MlManager.percent(info.score()) + "&7%");
+            lore.add("&8◆ &7Качество данных: &f" + MlManager.percent(info.dataQuality()) + "&7%");
+            lore.add("&8◆ &7Топ чек: &f" + info.topCheck());
             if (!info.teammates().isEmpty()) {
                 MlManager.Teammate mate = info.teammates().get(0);
                 lore.add("&7Top teammate: &f" + mate.name() + " &b" + MlManager.percent(mate.confidence()));
             }
-            lore.add("&eClick to open profile");
+            lore.add(""); lore.add("&a▸ Нажми, чтобы открыть профиль");
             ItemStack item = target == null
                     ? MlItems.head(viewer, info.name(), "&f" + info.name(), lore)
                     : MlItems.head(viewer, target, "&f" + info.name(), lore);

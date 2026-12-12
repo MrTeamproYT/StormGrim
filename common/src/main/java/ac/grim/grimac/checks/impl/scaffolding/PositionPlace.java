@@ -12,6 +12,7 @@ import com.github.retrooper.packetevents.protocol.world.states.type.StateTypes;
 
 @CheckData(name = "PositionPlace", stableKey = "grim.scaffolding.position_place", description = "Placed a block against a hidden face")
 public class PositionPlace extends BlockPlaceCheck implements BlockPlaceListener {
+    private double buffer;
 
     public PositionPlace(GrimPlayer player) {
         super(player);
@@ -19,7 +20,7 @@ public class PositionPlace extends BlockPlaceCheck implements BlockPlaceListener
 
     @Override
     public void onBlockPlace(final BlockPlace place) {
-        if (place.material == StateTypes.SCAFFOLDING || player.inVehicle()) return;
+        if (!place.isBlock || place.material == StateTypes.SCAFFOLDING || player.inVehicle()) return;
 
         SimpleCollisionBox combined = getCombinedBox(place);
 
@@ -49,7 +50,7 @@ public class PositionPlace extends BlockPlaceCheck implements BlockPlaceListener
 
         // So now we have the player's possible eye positions
         // So then look at the face that the player has clicked
-        boolean flag = switch (place.getFace()) {
+        boolean impossibleFace = switch (place.getFace()) {
             case NORTH -> eyePositions.minZ > combined.minZ; // Z- face
             case SOUTH -> eyePositions.maxZ < combined.maxZ; // Z+ face
             case EAST -> eyePositions.maxX < combined.maxX; // X+ face
@@ -59,28 +60,80 @@ public class PositionPlace extends BlockPlaceCheck implements BlockPlaceListener
             default -> false;
         };
 
-        if (!flag) {
-            flag = !canRaytraceHitBlock(combined, minEyeHeight, maxEyeHeight, movementThreshold);
-        }
-
-        if (flag && flag() && shouldModifyPackets() && shouldCancel()) {
-            place.resync();
+        if (impossibleFace) {
+            float rotDelta = Math.abs(player.yaw - player.lastYaw) + Math.abs(player.pitch - player.lastPitch);
+            buffer += rotDelta > 20.0f ? 0.75 : 1.0;
+            double need = rotDelta > 20.0f ? 5.0 : 3.0;
+            if (buffer > need && flagAndAlert()) {
+                if (shouldModifyPackets() && shouldCancel()) {
+                    place.resync();
+                }
+                buffer = need / 2.0;
+            }
+        } else {
+            buffer = Math.max(0, buffer - 0.75);
         }
     }
 
     private boolean canRaytraceHitBlock(SimpleCollisionBox combined, double minEyeHeight, double maxEyeHeight, double movementThreshold) {
-        SimpleCollisionBox target = combined.copy().expand(0.1 + Math.min(0.1, movementThreshold));
-        double[] eyeHeights = new double[]{minEyeHeight, maxEyeHeight, (minEyeHeight + maxEyeHeight) * 0.5};
-        for (Vector3dm look : ReachUtils.getPossibleLookDirs(player)) {
-            double endX = player.x + look.getX() * 7.0;
-            double endYBase = player.y + look.getY() * 7.0;
-            double endZ = player.z + look.getZ() * 7.0;
-            for (double eye : eyeHeights) {
-                if (ReachUtils.calculateIntercept(target, player.x, player.y + eye, player.z, endX, endYBase + eye, endZ).first() != null) {
-                    return true;
+        SimpleCollisionBox target = combined.copy().expand(0.2 + Math.min(0.15, movementThreshold));
+        double[] eyeHeights = new double[]{minEyeHeight, maxEyeHeight, (minEyeHeight + maxEyeHeight) * 0.5, player.getEyeHeight()};
+        java.util.List<Vector3dm> looks = new java.util.ArrayList<>(ReachUtils.getPossibleLookDirs(player));
+        looks.addAll(getInterpolatedLookDirs());
+        double[] xs = new double[]{player.x - movementThreshold, player.x, player.x + movementThreshold, player.lastX, player.lastX - movementThreshold, player.lastX + movementThreshold};
+        double[] zs = new double[]{player.z - movementThreshold, player.z, player.z + movementThreshold, player.lastZ, player.lastZ - movementThreshold, player.lastZ + movementThreshold};
+        double[] yBases = new double[]{player.y, player.lastY};
+        for (Vector3dm look : looks) {
+            for (double yBase : yBases) {
+                for (double eye : eyeHeights) {
+                    double ey = yBase + eye;
+                    for (double x : xs) {
+                        for (double z : zs) {
+                            if (ReachUtils.calculateIntercept(target, x, ey, z, x + look.getX() * 7.0, ey + look.getY() * 7.0, z + look.getZ() * 7.0).first() != null) {
+                                return true;
+                            }
+                        }
+                    }
                 }
             }
         }
         return false;
+    }
+
+    private java.util.List<Vector3dm> getInterpolatedLookDirs() {
+        java.util.List<Vector3dm> dirs = new java.util.ArrayList<>(16);
+        float yaw = player.yaw;
+        float pitch = player.pitch;
+        float lastYaw = player.lastYaw;
+        float lastPitch = player.lastPitch;
+        float dYaw = yaw - lastYaw;
+        float dPitch = pitch - lastPitch;
+        float adYaw = Math.abs(dYaw);
+        float adPitch = Math.abs(dPitch);
+        if (adYaw < 0.001f && adPitch < 0.001f) {
+            dirs.add(ReachUtils.getLook(player, yaw + 0.1f, pitch));
+            dirs.add(ReachUtils.getLook(player, yaw - 0.1f, pitch));
+            dirs.add(ReachUtils.getLook(player, yaw, pitch + 0.1f));
+            dirs.add(ReachUtils.getLook(player, yaw, pitch - 0.1f));
+            return dirs;
+        }
+        for (float t : new float[]{0.15f, 0.35f, 0.5f, 0.65f, 0.85f}) {
+            dirs.add(ReachUtils.getLook(player, lastYaw + dYaw * t, lastPitch + dPitch * t));
+        }
+        float maxDelta = Math.max(adYaw, adPitch);
+        if (maxDelta >= 20f) {
+            dirs.add(ReachUtils.getLook(player, yaw, lastPitch));
+            dirs.add(ReachUtils.getLook(player, lastYaw, pitch));
+        }
+        float pad = Math.min(2.0f, Math.max(0.35f, maxDelta * 0.15f));
+        dirs.add(ReachUtils.getLook(player, yaw + pad, pitch));
+        dirs.add(ReachUtils.getLook(player, yaw - pad, pitch));
+        dirs.add(ReachUtils.getLook(player, yaw, pitch + pad));
+        dirs.add(ReachUtils.getLook(player, yaw, pitch - pad));
+        dirs.add(ReachUtils.getLook(player, lastYaw + pad, lastPitch));
+        dirs.add(ReachUtils.getLook(player, lastYaw - pad, lastPitch));
+        dirs.add(ReachUtils.getLook(player, lastYaw, lastPitch + pad));
+        dirs.add(ReachUtils.getLook(player, lastYaw, lastPitch - pad));
+        return dirs;
     }
 }

@@ -14,6 +14,7 @@ import java.util.Locale;
 public class AimA extends Check implements PacketReceiveListener {
     private float lastDy;
     private float lastDp;
+    private long lastRotAt;
     private double buffer;
 
     public AimA(GrimPlayer player) {
@@ -28,6 +29,7 @@ public class AimA extends Check implements PacketReceiveListener {
             if (dy > 180f) dy = 360f - dy;
             lastDy = dy;
             lastDp = dp;
+            lastRotAt = System.currentTimeMillis();
             return;
         }
         if (event.getPacketType() != PacketType.Play.Client.INTERACT_ENTITY) return;
@@ -35,17 +37,25 @@ public class AimA extends Check implements PacketReceiveListener {
         if (interact.getAction() != WrapperPlayClientInteractEntity.InteractAction.ATTACK) return;
         if (player.packetStateData.lastPacketWasTeleport || player.inVehicle()) return;
 
+        long now = System.currentTimeMillis();
+        if (now - lastRotAt > 150L) {
+            buffer = Math.max(0, buffer - 0.1);
+            return;
+        }
+
         float snap = Math.max(lastDy, lastDp);
-        boolean attackSnap = snap >= 25.0f && lastDp <= 35.0f;
+        boolean attackSnap = snap >= 35.0f && lastDp <= 20.0f && lastDy >= 30.0f;
         if (attackSnap) {
-            buffer += snap >= 45.0f ? 1.5 : 0.75;
-            if (buffer > 2.5) {
+            buffer += snap >= 60.0f ? 1.0 : 0.75;
+            if (buffer > 4.5) {
                 if (flagAndAlert(String.format(Locale.ROOT, "dy=%.2f dp=%.2f snap=%.2f buf=%.2f", lastDy, lastDp, snap, buffer))) {
-                    buffer = 1.25;
+                    buffer = 2.0;
                 }
             }
         } else {
-            buffer = Math.max(0, buffer - 0.2);
+            buffer = Math.max(0, buffer - 0.35);
         }
+        lastDy = 0;
+        lastDp = 0;
     }
 }

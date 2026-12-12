@@ -92,6 +92,7 @@ public class AutoTotemA extends Check implements PacketReceiveListener, PacketSe
                         player.inventory.needResend = true;
                     }
                     player.blockInventoryInteractions();
+                    player.dropTotemsFromHands();
                 }
             }
         } else {

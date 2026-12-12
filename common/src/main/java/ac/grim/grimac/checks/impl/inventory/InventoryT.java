@@ -109,7 +109,7 @@ public class InventoryT extends InventoryCheck {
 
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
         boolean container = player.inventory.openWindowID != 0 && click.getWindowId() == player.inventory.openWindowID;
-        boolean selfInv = click.getWindowId() == 0 && player.hasInventoryOpen && player.inventory.openWindowID == 0;
+        boolean selfInv = click.getWindowId() == 0 && (player.hasInventoryOpen || player.isInventoryInteractionRecent(150)) && player.inventory.openWindowID == 0;
         if (!container && !selfInv) {
             return;
         }

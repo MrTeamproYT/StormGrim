@@ -34,7 +34,6 @@ public class InventoryU extends InventoryCheck {
 
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
             lastCloseAt = System.currentTimeMillis();
-            clickTimes.clear();
             buffer = Math.max(0, buffer - 0.5);
             return;
         }
@@ -43,16 +42,12 @@ public class InventoryU extends InventoryCheck {
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
         if (click.getWindowId() != player.inventory.openWindowID && click.getWindowId() != 0) return;
         if (click.getSlot() < 0) return;
-        if (!player.hasInventoryOpen || player.packetStateData.lastPacketWasTeleport) {
+        if ((!player.hasInventoryOpen && !player.isInventoryInteractionRecent(150)) || player.packetStateData.lastPacketWasTeleport) {
             buffer = Math.max(0, buffer - 0.25);
             return;
         }
 
         long now = System.currentTimeMillis();
-        if (now - lastCloseAt < 120L) {
-            buffer = Math.max(0, buffer - 0.25);
-            return;
-        }
 
         long delta = lastClickAt == 0 ? -1L : now - lastClickAt;
         lastClickAt = now;

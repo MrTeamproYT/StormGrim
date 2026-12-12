@@ -24,7 +24,7 @@ public class InventoryPatternA extends InventoryCheck {
         super.onPacketReceive(event);
 
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
-            if (!player.hasInventoryOpen) {
+            if (!player.hasInventoryOpen && !player.isInventoryInteractionRecent(150)) {
                 burstClicks = 0;
                 movedSinceOpen = false;
                 moveTicksSinceOpen = 0;
@@ -49,7 +49,7 @@ public class InventoryPatternA extends InventoryCheck {
         }
 
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
-        if (!player.hasInventoryOpen || player.inVehicle()) return;
+        if ((!player.hasInventoryOpen && !player.isInventoryInteractionRecent(150)) || player.inVehicle()) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
         if (System.currentTimeMillis() - player.joinTime < 3000) return;
         if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding) return;
