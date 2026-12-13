@@ -182,11 +182,20 @@ TimerA:
     # 如果设置得太高，可能会允许 1.8版本的快速使用/快速回血/快速射弓绕过，120毫秒似乎是一个很好的平衡
 
 # 此项是config是用来防止玩家移动与实时差距过大，来限制对 TimerA 平衡机制的滥用。
+InventoryD:
+    # Movement while an inventory is open is ignored this close to a world border,
+    # because the border can push or constrain the player without any inventory input.
+    world-border-margin: 1.0
+
 TimerLimit:
     # 在检查玩家的延迟时对timer balance进行限制, 防止滥用
     # 在合法玩家的延迟超过这个延迟阈值时可能会造成误拉回
     # 填写-1则关闭
     ping-abuse-limit-threshold: 1000
+    # How many movement packets must arrive nearly back-to-back to count as a network catch-up.
+    burst-threshold: 1
+    # Extra ticks of burst allowance on top of the player's ping (capped at 30 ticks).
+    burst-max-extra: 6
 
 NegativeTimer:
     # 玩家的移动丢失了多少毫秒？

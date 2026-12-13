@@ -48,6 +48,7 @@ public class InventoryL extends InventoryCheck {
         if (player.packetStateData.isSlowedByUsingItem()) return;
         if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10)) return;
         if (player.uncertaintyHandler.influencedByBouncyBlock()) return;
+        if (isPushUncertain()) return;
         if (System.currentTimeMillis() - player.lastBlockPlaceUseItem < 150L) return;
 
         long now = System.currentTimeMillis();

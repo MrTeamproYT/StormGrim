@@ -35,7 +35,7 @@ public class InventoryPatternA extends InventoryCheck {
             double dx = player.x - player.lastX;
             double dz = player.z - player.lastZ;
             boolean knockback = player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null;
-            if (!knockback && Math.hypot(dx, dz) > 0.18 && !player.inVehicle() && !player.isFlying && !player.wasFlying && !player.isGliding && player.onGround && player.lastOnGround) {
+            if (!knockback && !isPushUncertain() && Math.hypot(dx, dz) > 0.18 && !player.inVehicle() && !player.isFlying && !player.wasFlying && !player.isGliding && player.onGround && player.lastOnGround) {
                 moveTicksSinceOpen++;
                 if (moveTicksSinceOpen >= 2) movedSinceOpen = true;
             } else {
@@ -54,6 +54,7 @@ public class InventoryPatternA extends InventoryCheck {
         if (System.currentTimeMillis() - player.joinTime < 3000) return;
         if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding) return;
         if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null) return;
+        if (isPushUncertain()) return;
 
         long now = System.currentTimeMillis();
         if (now - lastClickTime > 120) {

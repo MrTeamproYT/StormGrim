@@ -29,6 +29,7 @@ public class InventoryAA extends InventoryCheck {
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
         if (System.currentTimeMillis() - player.joinTime < 5000) return;
         if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming) return;
+        if (isPushUncertain()) return;
         if (!player.hasInventoryOpen && !player.isInventoryInteractionRecent(150)) {
             buffer = Math.max(0, buffer - 0.25);
             movingClickTimes.clear();

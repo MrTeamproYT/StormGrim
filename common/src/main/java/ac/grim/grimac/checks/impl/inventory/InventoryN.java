@@ -62,6 +62,7 @@ public class InventoryN extends InventoryCheck implements PostPredictionListener
         if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null) return;
         if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10)) return;
         if (player.uncertaintyHandler.influencedByBouncyBlock()) return;
+        if (isPushUncertain()) return;
 
         boolean jumped = player.lastOnGround && !player.onGround && (player.y - player.lastY) > 0.2;
         if (!jumped) {

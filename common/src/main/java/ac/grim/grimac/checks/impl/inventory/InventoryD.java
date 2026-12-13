@@ -4,6 +4,7 @@ import ac.grim.grimac.api.config.ConfigManager;
 import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.type.InventoryCheck;
 import ac.grim.grimac.checks.type.PostPredictionListener;
+import ac.grim.grimac.events.packets.PacketWorldBorder;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.PredictionComplete;
 import ac.grim.grimac.utils.data.VehicleData;
@@ -25,6 +26,7 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
     private double airMoveThreshold = 0.28D;
     private double groundBufferThreshold = 5.0D;
     private double airBufferThreshold = 10.0D;
+    private double worldBorderMargin = 1.0D;
 
     public InventoryD(GrimPlayer player) {
         super(player);
@@ -38,6 +40,7 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
         airMoveThreshold = config.getDoubleElse("InventoryD.air-move-threshold", 0.28D);
         groundBufferThreshold = config.getDoubleElse("InventoryD.ground-buffer", 5.0D);
         airBufferThreshold = config.getDoubleElse("InventoryD.air-buffer", 10.0D);
+        worldBorderMargin = config.getDoubleElse("InventoryD.world-border-margin", 1.0D);
         if (openGraceMs < 0L) openGraceMs = 0L;
         if (openGraceMs > 1000L) openGraceMs = 1000L;
         if (jumpGraceMs < 0L) jumpGraceMs = 0L;
@@ -46,6 +49,8 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
         if (airMoveThreshold < 0.05D) airMoveThreshold = 0.05D;
         if (groundBufferThreshold < 1.0D) groundBufferThreshold = 1.0D;
         if (airBufferThreshold < 1.0D) airBufferThreshold = 1.0D;
+        if (worldBorderMargin < 0.0D) worldBorderMargin = 0.0D;
+        if (worldBorderMargin > 8.0D) worldBorderMargin = 8.0D;
     }
 
     @Override
@@ -94,6 +99,8 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
                 player.firstBreadKB != null || player.firstBreadExplosion != null ||
                 player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10) ||
                 player.uncertaintyHandler.influencedByBouncyBlock() ||
+                isPushUncertain() ||
+                player.checkManager.get(PacketWorldBorder.class).isNearBorder(player.x, player.z, worldBorderMargin) ||
                 now - player.lastBlockPlaceUseItem < 80L ||
                 now - player.joinTime < 3000) {
             buffer = Math.max(0, buffer - 0.25);

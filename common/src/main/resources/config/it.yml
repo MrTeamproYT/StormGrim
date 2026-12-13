@@ -154,11 +154,20 @@ TimerA:
     drift: 120
 
 # Questo controllo limita l'abuso del saldo di TimerA impedendo al movimento del giocatore di restare troppo indietro rispetto al tempo reale
+InventoryD:
+    # Movement while an inventory is open is ignored this close to a world border,
+    # because the border can push or constrain the player without any inventory input.
+    world-border-margin: 1.0
+
 TimerLimit:
     # Ping al quale il controllo inizierà a limitare il saldo del timer, per prevenire abusi.
     # Può causare alcuni setback per i giocatori legittimi, ma solo se superano questa soglia di ping.
     # -1 per disattivare
     ping-abuse-limit-threshold: 1000
+    # How many movement packets must arrive nearly back-to-back to count as a network catch-up.
+    burst-threshold: 1
+    # Extra ticks of burst allowance on top of the player's ping (capped at 30 ticks).
+    burst-max-extra: 6
 
 NegativeTimer:
     # Millisecondi persi prima di rilevare il timer negativo

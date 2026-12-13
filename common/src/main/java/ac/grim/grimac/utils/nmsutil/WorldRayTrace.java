@@ -186,10 +186,8 @@ public class WorldRayTrace {
             box.expand(-player.checkManager.get(Reach.class).threshold);
             if (!player.packetStateData.didLastLastMovementIncludePosition || player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_9))
                 box.expand(-player.getMovementThreshold());
-            if (player.getClientVersion().isOlderThan(ClientVersion.V_1_9)) {
-                box.expand(0.1f);
-            }
-
+            // No extra 1.8 expansion: it turns "might block" into "blocks" and causes false
+            // EntityPierce flags in crowds.
 
             Pair<Vector3d, BlockFace> intercept = ReachUtils.calculateIntercept(box, startingPos, ray.targetHit());
 

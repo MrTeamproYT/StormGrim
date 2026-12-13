@@ -160,12 +160,21 @@ TimerA:
     # Kan mogelijk 1.8 snel gebruik/snelle genezing/snelle bron omleidingen toestaan als het te hoog is ingesteld, 120 ms lijkt een goede balans
     drift: 120
 
+InventoryD:
+    # Movement while an inventory is open is ignored this close to a world border,
+    # because the border can push or constrain the player without any inventory input.
+    world-border-margin: 1.0
+
 # This check limits abuse of the TimerA balance by preventing the player's movement falling too far behind realtime
 TimerLimit:
     # Ping waarop de controle zal beginnen om de timer-balans te beperken, om misbruik te voorkomen
     # Kan wat tegenslag veroorzaken voor legitieme spelers, maar alleen als ze boven deze ping drempel zitten.
     # -1 om uit te schakelen
     ping-abuse-limit-threshold: 1000
+    # How many movement packets must arrive nearly back-to-back to count as a network catch-up.
+    burst-threshold: 1
+    # Extra ticks of burst allowance on top of the player's ping (capped at 30 ticks).
+    burst-max-extra: 6
 
 NegativeTimer:
     # Aantal milliseconden dat verloren gaat tijdens het bewegen voordat we moeten beginnen met flaggen

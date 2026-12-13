@@ -164,12 +164,21 @@ TimerA:
     # 120ミリ秒がバランスの良い設定とされています。
     drift: 120
 
+InventoryD:
+    # Movement while an inventory is open is ignored this close to a world border,
+    # because the border can push or constrain the player without any inventory input.
+    world-border-margin: 1.0
+
 # This check limits abuse of the TimerA balance by preventing the player's movement falling too far behind realtime
 TimerLimit:
     # タイマーバランスの制限を開始し、不正利用を防止するためのPingのしきい値
     # 正当なプレイヤーであっても、このPingのしきい値を超えるとセットバックが発生する場合があります
     # -1で無効化
     ping-abuse-limit-threshold: 1000
+    # How many movement packets must arrive nearly back-to-back to count as a network catch-up.
+    burst-threshold: 1
+    # Extra ticks of burst allowance on top of the player's ping (capped at 30 ticks).
+    burst-max-extra: 6
 
 NegativeTimer:
     # プレイヤーが移動中にどれだけミリ秒の遅延が発生した場合にフラグを立て始めるかを指定します

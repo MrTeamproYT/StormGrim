@@ -13,16 +13,38 @@ public class TimerLimit extends Timer {
     // At what ping should we start to limit the balance advantage? (nanos)
     private long limitAbuseOverPing;
 
+    // A stalled connection can release several movement packets back-to-back. Those packets were
+    // produced over real time, so they are a network catch-up, not a faster client. Per-tick timer
+    // cheats still leave a normal ~50ms gap between ticks and are therefore still caught.
+    private int burstThreshold = 1;
+    private int burstMaxExtra = 6;
+    private long lastCountedAt;
+    private int burstPackets;
+
     public TimerLimit(GrimPlayer player) {
         super(player);
     }
 
     @Override
     public void doCheck(final PacketReceiveEvent event) {
+        long now = System.nanoTime();
+
+        long sinceLast = now - lastCountedAt;
+        lastCountedAt = now;
+        if (sinceLast >= 0 && sinceLast < 15_000_000L) {
+            if (burstPackets < 64) burstPackets++;
+        } else {
+            burstPackets = 0;
+        }
+
         // 1:1 with Timer minus cancelling the packet
-        if (timerBalanceRealTime > System.nanoTime()) {
+        if (timerBalanceRealTime > now) {
+            int maxBurst = Math.min(30, Math.max(burstThreshold, player.getTransactionPing() / 50 + burstMaxExtra));
+            boolean catchUp = sinceLast >= 0 && sinceLast < 15_000_000L
+                    && burstPackets >= burstThreshold && burstPackets <= maxBurst;
+
             // If timer check already flagged, don't flag.
-            if (!event.isCancelled()) {
+            if (!event.isCancelled() && !catchUp) {
                 if (flag() && shouldSetback()) {
                     player.getSetbackTeleportUtil().executeNonSimulatingSetback();
                 }
@@ -52,5 +74,9 @@ public class TimerLimit extends Timer {
         if (limitAbuseOverPing != -1) {
             limitAbuseOverPing *= (long) 1e6;
         }
+        burstThreshold = Math.max(1, Math.min(10,
+                config.getIntElse(getConfigName() + ".burst-threshold", 1)));
+        burstMaxExtra = Math.max(0, Math.min(20,
+                config.getIntElse(getConfigName() + ".burst-max-extra", 6)));
     }
 }

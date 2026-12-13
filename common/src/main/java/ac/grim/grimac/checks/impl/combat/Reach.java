@@ -162,7 +162,6 @@ public class Reach extends Check implements PacketReceiveListener {
 
         boolean clientAttackRangeExists = player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_21_11);
         boolean clientAndServerAgrees = clientAttackRangeExists && ATTACK_RANGE_COMPONENT_EXISTS;
-
         boolean viaVersionAvailable = false;
         if (USE_1_8_HITBOX_MARGIN && ViaVersionUtil.isAvailable) {
             viaVersionAvailable = Via.getConfig().getValues().containsKey("use-1_8-hitbox-margin") && Via.getConfig().use1_8HitboxMargin();
@@ -197,6 +196,15 @@ public class Reach extends Check implements PacketReceiveListener {
                     currentMaxReach = currentRange.getMaxRange() + currentRange.getHitboxMargin();
                 }
             }
+        }
+
+        // The 1.21.11 spear reaches 4.5 blocks. Servers behind ViaVersion (or an older item
+        // component implementation) do not expose the attack_range component to us, so without
+        // this the client is measured against the normal 3 block entity range.
+        if (!hasRange && (isSpear(startStack) || isSpear(currentStack))) {
+            hasRange = true;
+            maxReach = 4.5f;
+            hitboxMargin = Math.max(hitboxMargin, 0.1f);
         }
 
         boolean canCancel = shouldModifyPackets() && cancelImpossibleHits;
@@ -312,7 +320,7 @@ public class Reach extends Check implements PacketReceiveListener {
                 }
                 case ENTITY_PIERCE -> {
                     String added = reachEntity.getType() == EntityTypes.PLAYER ? "" : ", type=" + reachEntity.getType().getName().getKey();
-                    player.checkManager.get(EntityPierce.class).flagAndAlert(result.verbose() + added);
+                    player.checkManager.get(EntityPierce.class).handle(result.verbose() + added);
                 }
             }
         }
@@ -381,16 +389,26 @@ public class Reach extends Check implements PacketReceiveListener {
                     checkWallHit ? wallHitIgnoredBlocks : null, checkWallHit ? blocksChangedThisTick : null);
             HitData hitData = hitResult.second();
             // Hit a different entity than the target (EntityPierce)
-            if (checkEntityPierce && hitData instanceof EntityHitData &&
-                    player.compensatedEntities.getPacketEntityID(((EntityHitData) hitData).getEntity()) != player.compensatedEntities.getPacketEntityID(reachEntity)) {
-                minDistance = Double.MIN_VALUE;
-                foundHitData = hitData;
+            if (checkEntityPierce && hitData instanceof EntityHitData entityHitData &&
+                    player.compensatedEntities.getPacketEntityID(entityHitData.getEntity()) != player.compensatedEntities.getPacketEntityID(reachEntity)) {
+                PacketEntity obstruction = entityHitData.getEntity();
+                double obstructionDistance = Math.sqrt(hitResult.first());
+                // A graze beside the target is not proof of hitting through another entity.
+                boolean clearlyCloser = reachedDistance - obstructionDistance > 0.1;
+                if (clearlyCloser) {
+                    minDistance = Double.MIN_VALUE;
+                    foundHitData = hitData;
+                }
             // Hit a block that wasn't changed this tick (WallHit)
-            } else if (checkWallHit && hitData instanceof BlockHitData
-                    && !blocksChangedThisTick.contains(((BlockHitData) hitData).position())
-                    && !wallHitIgnoredBlocks.contains(((BlockHitData) hitData).state().getType().getName().toUpperCase())) {
-                minDistance = Double.MIN_VALUE;
-                foundHitData = hitData;
+            } else if (checkWallHit && hitData instanceof BlockHitData blockHitData
+                    && !blocksChangedThisTick.contains(blockHitData.position())
+                    && !wallHitIgnoredBlocks.contains(blockHitData.state().getType().getName().toUpperCase())) {
+                // A block that merely grazes the ray right beside the target is not a wall hit.
+                // This is common around low hitboxes such as enchanting tables and open chests.
+                if (reachedDistance - Math.sqrt(hitResult.first()) > 0.1) {
+                    minDistance = Double.MIN_VALUE;
+                    foundHitData = hitData;
+                }
             }
 
             // Cancelling judges by last tick's aim, so an obstruction that merely grazes a corner beside the
@@ -447,6 +465,11 @@ public class Reach extends Check implements PacketReceiveListener {
                 Math.min(x, targetBox.minX), Math.min(y, targetBox.minY), Math.min(z, targetBox.minZ),
                 Math.max(x, targetBox.maxX), Math.max(y + highestEye, targetBox.maxY), Math.max(z, targetBox.maxZ));
         return player.compensatedWorld.isNearHardEntity(path.expand(slack));
+    }
+
+    private static boolean isSpear(ItemStack stack) {
+        return stack != null && stack != ItemStack.EMPTY && stack.getType() != null
+                && stack.getType().getName().getKey().contains("spear");
     }
 
     private SimpleCollisionBox getTargetBox(PacketEntity reachEntity) {

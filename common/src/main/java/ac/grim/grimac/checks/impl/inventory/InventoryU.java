@@ -46,6 +46,7 @@ public class InventoryU extends InventoryCheck {
             buffer = Math.max(0, buffer - 0.25);
             return;
         }
+        if (isPushUncertain()) return;
 
         long now = System.currentTimeMillis();
 

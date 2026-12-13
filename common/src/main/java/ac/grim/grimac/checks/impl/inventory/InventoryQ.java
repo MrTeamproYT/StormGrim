@@ -43,6 +43,7 @@ public class InventoryQ extends InventoryCheck implements PostPredictionListener
         if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming || player.isClimbing) return;
         if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null) return;
         if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10)) return;
+        if (isPushUncertain()) return;
 
         if (!player.isSprinting) {
             ticks = Math.max(0, ticks - 1);

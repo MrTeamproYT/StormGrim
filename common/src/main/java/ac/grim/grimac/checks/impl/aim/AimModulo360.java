@@ -13,6 +13,7 @@ import ac.grim.grimac.utils.anticheat.update.RotationUpdate;
 public class AimModulo360 extends Check implements RotationListener {
 
     private float lastDeltaYaw;
+    private long lastRotationAt;
 
     public AimModulo360(GrimPlayer player) {
         super(player);
@@ -28,8 +29,18 @@ public class AimModulo360 extends Check implements RotationListener {
             return;
         }
 
+        // If the server thread stalled, the first rotation after the stall spans the whole
+        // mouse movement of that period. It is not a rotation reset.
+        long now = System.nanoTime();
+        long sinceLast = now - lastRotationAt;
+        lastRotationAt = now;
+        if (sinceLast > 200_000_000L) {
+            lastDeltaYaw = rotationUpdate.deltaYaw();
+            return;
+        }
+
         if (player.yaw < 360 && player.yaw > -360 && Math.abs(rotationUpdate.deltaYaw()) > 320 && Math.abs(lastDeltaYaw) < 30) {
-            flag();
+            flagAndAlert("dyaw=" + rotationUpdate.deltaYaw());
         } else {
             reward();
         }

@@ -58,6 +58,7 @@ public class AutoTotemD extends InventoryCheck {
         if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.compensatedEntities.self.isDead) return;
         if (!player.hasInventoryOpen || player.packetStateData.lastPacketWasTeleport) return;
+        if (isPushUncertain()) return;
 
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
         if (click.getWindowId() != 0) return;

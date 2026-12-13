@@ -37,6 +37,7 @@ public class InventoryV extends InventoryCheck {
         if (player.gamemode == com.github.retrooper.packetevents.protocol.player.GameMode.CREATIVE
                 || player.gamemode == com.github.retrooper.packetevents.protocol.player.GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.compensatedEntities.self.isDead) return;
+        if (isPushUncertain()) return;
 
         boolean open = player.hasInventoryOpen || player.isInventoryInteractionRecent(150);
         long now = System.currentTimeMillis();

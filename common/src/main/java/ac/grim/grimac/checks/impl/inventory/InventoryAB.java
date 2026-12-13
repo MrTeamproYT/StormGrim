@@ -28,6 +28,10 @@ public class InventoryAB extends InventoryCheck {
             if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
             if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
             if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
+            if (isPushUncertain()) {
+                buffer = Math.max(0, buffer - 0.25);
+                return;
+            }
             WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
             if (click.getSlot() < 0) return;
             double dx = player.x - player.lastX;
@@ -44,6 +48,10 @@ public class InventoryAB extends InventoryCheck {
         }
 
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
+            if (isPushUncertain()) {
+                buffer = Math.max(0, buffer - 0.25);
+                return;
+            }
             long now = System.currentTimeMillis();
             long sinceClick = now - lastMovingClickAt;
             long sinceMove = now - lastMoveAt;

@@ -24,6 +24,29 @@ public class InventoryCheck extends BlockPlaceCheck implements PacketReceiveList
         player.blockInventoryInteractions();
     }
 
+    // Entity, piston and world-collision pushes move the player without any inventory input.
+    // Movement-sensitive inventory checks must not treat that motion as the player walking.
+    protected boolean isPushUncertain() {
+        if (player.uncertaintyHandler == null || player.compensatedEntities.self == null) return false;
+
+        if (!player.uncertaintyHandler.pushRange.isEmpty()) return true;
+        if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(5)) return true;
+        if (player.uncertaintyHandler.lastStationaryBoatCollision.hasOccurredSince(5)) return true;
+        if (!player.uncertaintyHandler.blockPushes.isEmpty()) return true;
+
+        for (double push : player.uncertaintyHandler.pistonX) {
+            if (push != 0) return true;
+        }
+        for (double push : player.uncertaintyHandler.pistonY) {
+            if (push != 0) return true;
+        }
+        for (double push : player.uncertaintyHandler.pistonZ) {
+            if (push != 0) return true;
+        }
+
+        return false;
+    }
+
     @Override
     @MustBeInvokedByOverriders
     public void onPacketReceive(final PacketReceiveEvent event) {

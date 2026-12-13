@@ -106,6 +106,7 @@ public class InventoryT extends InventoryCheck {
         if (player.inVehicle() || player.isFlying || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming || player.isClimbing) return;
         if (player.wasTouchingWater || player.wasTouchingLava) return;
         if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null) return;
+        if (isPushUncertain()) return;
 
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
         boolean container = player.inventory.openWindowID != 0 && click.getWindowId() == player.inventory.openWindowID;

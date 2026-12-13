@@ -161,11 +161,20 @@ TimerA:
     drift: 120
 
 # Acest check limitează abuzul TimerA prevenind rămânerea în urmă a mișcării față de timpul real
+InventoryD:
+    # Movement while an inventory is open is ignored this close to a world border,
+    # because the border can push or constrain the player without any inventory input.
+    world-border-margin: 1.0
+
 TimerLimit:
     # Ping la care check-ul începe să limiteze balanța timer, pentru a preveni abuzul.
     # Poate cauza setback pentru jucători legitimi doar dacă sunt peste acest prag de ping.
     # -1 pentru a dezactiva
     ping-abuse-limit-threshold: 1000
+    # How many movement packets must arrive nearly back-to-back to count as a network catch-up.
+    burst-threshold: 1
+    # Extra ticks of burst allowance on top of the player's ping (capped at 30 ticks).
+    burst-max-extra: 6
 
 NegativeTimer:
     # Număr de milisecunde pierdute în timp ce se mișcă înainte de a începe să marcheze

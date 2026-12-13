@@ -11,6 +11,10 @@ import ac.grim.grimac.platform.api.world.PlatformWorld;
 import ac.grim.grimac.utils.anticheat.LogUtil;
 import ac.grim.grimac.utils.chunks.Column;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
+import ac.grim.grimac.utils.data.packetentity.JumpableEntity;
+import ac.grim.grimac.utils.data.packetentity.PacketEntity;
+import ac.grim.grimac.utils.data.packetentity.PacketEntityHorse;
+import ac.grim.grimac.utils.data.packetentity.PacketEntityRideable;
 import ac.grim.grimac.utils.math.Location;
 import ac.grim.grimac.utils.nmsutil.Collisions;
 import ac.grim.grimac.utils.nmsutil.GetBoundingBox;
@@ -53,6 +57,9 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
     private boolean yStallEnabled = true;
     private int yStallMs = 2000;
     private static final double Y_CHANGE_EPSILON = 1e-4;
+    private static final long VEHICLE_GRACE_MS = 1500L;
+    private boolean wasInVehicle = false;
+    private long lastVehicleChangeTime = 0;
 
     public AirStuck(GrimPlayer player) {
         super(player);
@@ -71,12 +78,15 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
     @Override
     public void onPacketSend(com.github.retrooper.packetevents.event.PacketSendEvent event) {
         if (!enabled) return;
+        trackVehicleState();
         checkTimeout();
     }
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
         if (!enabled) return;
+
+        trackVehicleState();
 
         if (lastGameMode != player.gamemode) {
             boolean initial = lastGameMode == null;
@@ -129,6 +139,24 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
         checkVerticalStall();
     }
 
+    private void trackVehicleState() {
+        boolean inVehicle = player.inVehicle();
+        long now = System.currentTimeMillis();
+        if (inVehicle != wasInVehicle) {
+            wasInVehicle = inVehicle;
+            lastVehicleChangeTime = now;
+            lastYChangeTime = now;
+            lastYSeen = Double.NaN;
+            anchorX = Double.NaN;
+        }
+        if (inVehicle) {
+            lastPositionTime = now;
+            lastFlyingTime = now;
+            lastYChangeTime = now;
+            lastYSeen = Double.NaN;
+        }
+    }
+
     private void noteY(double y) {
         long now = System.currentTimeMillis();
         if (Double.isNaN(lastYSeen)) {
@@ -151,6 +179,10 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
         long now = System.currentTimeMillis();
         if (now - lastYStallCheck < 50) return;
         lastYStallCheck = now;
+        if (player.inVehicle() || isVehicleGraceActive()) {
+            lastYChangeTime = now;
+            return;
+        }
         if (Double.isNaN(lastYSeen)) return;
         if (player.onGround || player.lastOnGround) {
             lastYChangeTime = now;
@@ -236,11 +268,14 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
     }
 
     private boolean isExempt() {
-        return player.inVehicle() || player.isFlying || player.isClimbing
-                || player.isGliding || player.isInBed || !player.hasGravity || player.gravity <= 0
-                || hasGroundSupport() || !hasAcknowledgedPlayerChunks()
+        return player.inVehicle() || isVehicleGraceActive()
+                || player.uncertaintyHandler != null && player.uncertaintyHandler.lastVehicleSwitch.hasOccurredSince(10)
+                || player.isFlying || player.isClimbing
+                || player.isGliding || player.wasGliding || isGlidingGraceActive() || player.isInBed
+                || !player.hasGravity || player.gravity <= 0
+                || hasGroundSupport() || hasRideableSupport() || !hasAcknowledgedPlayerChunks()
                 || hasHardEntityNearby() || isInStuckSpeed()
-                || player.wasTouchingWater || player.wasTouchingLava
+                || player.wasTouchingWater || player.wasTouchingLava || player.isSwimming || player.wasSwimming
                 || player.compensatedEntities.self.isDead
                 || player.compensatedEntities.getPotionLevelForPlayer(PotionTypes.LEVITATION).isPresent()
                 || player.compensatedEntities.getPotionLevelForPlayer(PotionTypes.SLOW_FALLING).isPresent()
@@ -248,6 +283,32 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
                 || player.getSetbackTeleportUtil().shouldBlockMovement()
                 || System.currentTimeMillis() - player.joinTime < 5000
                 || System.currentTimeMillis() - lastGameModeChange < GAMEMODE_GRACE_MS;
+    }
+
+    private boolean isVehicleGraceActive() {
+        return System.currentTimeMillis() - lastVehicleChangeTime < VEHICLE_GRACE_MS;
+    }
+
+    private boolean isGlidingGraceActive() {
+        return player.uncertaintyHandler != null && player.uncertaintyHandler.lastGlidingChange.hasOccurredSince(10);
+    }
+
+    private boolean hasRideableSupport() {
+        if (player.compensatedEntities == null || player.compensatedEntities.entityMap.isEmpty()) return false;
+        SimpleCollisionBox playerBox = GetBoundingBox.getPlayerBoundingBox(player, player.x, player.y, player.z);
+        SimpleCollisionBox support = playerBox.copy().expand(1.0, 0.0, 1.0).expandToCoordinate(0, -2.0, 0);
+        for (PacketEntity entity : new ArrayList<>(player.compensatedEntities.entityMap.values())) {
+            if (entity == null || entity.isDead || !isRideable(entity)) continue;
+            if (entity.getPossibleCollisionBoxes().isIntersected(support)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isRideable(PacketEntity entity) {
+        return entity.isBoat || entity.isMinecart || entity.isHappyGhast
+                || entity instanceof PacketEntityRideable
+                || entity instanceof PacketEntityHorse
+                || entity instanceof JumpableEntity;
     }
 
     public void correctElytraStall(long elapsed, BooleanSupplier shouldCorrect, Runnable onFallDistanceReset) {

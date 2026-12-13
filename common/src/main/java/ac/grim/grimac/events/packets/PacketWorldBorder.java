@@ -32,6 +32,7 @@ public class PacketWorldBorder extends GrimProcessor implements PacketSendListen
     private double absoluteMaxSize;
     @Getter
     private BorderExtent extent;
+    private boolean borderReceived;
 
     public PacketWorldBorder(GrimPlayer player) {
         super(player);
@@ -60,6 +61,14 @@ public class PacketWorldBorder extends GrimProcessor implements PacketSendListen
 
     public void tickBorder() {
         extent = extent.tick();
+    }
+
+    // Only meaningful after the server actually sent a border. Until then the extent is the
+    // vanilla default void border and must not make every world look like it has an edge.
+    public boolean isNearBorder(double x, double z, double margin) {
+        if (!borderReceived) return false;
+        return x <= getMinX() + margin || x >= getMaxX() - margin
+                || z <= getMinZ() + margin || z >= getMaxZ() - margin;
     }
 
     @Override
@@ -140,11 +149,13 @@ public class PacketWorldBorder extends GrimProcessor implements PacketSendListen
     private void setCenter(double x, double z) {
         centerX = x;
         centerZ = z;
+        borderReceived = true;
     }
 
     @Contract(mutates = "this")
     private void setSize(double size) {
         this.extent = new StaticBorderExtent(size);
+        borderReceived = true;
     }
 
     @Contract(mutates = "this")
@@ -154,6 +165,7 @@ public class PacketWorldBorder extends GrimProcessor implements PacketSendListen
         } else {
             this.extent = createMovingExtent(oldDiameter, newDiameter, speed);
         }
+        borderReceived = true;
     }
 
     @Contract("_, _, _ -> new")
