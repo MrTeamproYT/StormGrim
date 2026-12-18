@@ -24,7 +24,20 @@ public class InventoryK extends InventoryCheck implements PostPredictionListener
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
         if (!predictionComplete.isChecked()) return;
         long now = System.currentTimeMillis();
-        if (player.inventory.openWindowID == 0) {
+
+
+
+        boolean containerKnown = player.inventory.openWindowID != 0 || player.inventory.serverOpenWindowID != 0;
+        if (containerKnown && inventoryClosePending() && !inventoryCycleSuspicious(now)) {
+
+
+
+            wasOpen = false;
+            buffer = Math.max(0, buffer - 0.1);
+            reward();
+            return;
+        }
+        if (!containerKnown) {
             wasOpen = false;
             buffer = Math.max(0, buffer - 0.25);
             reward();
@@ -32,7 +45,7 @@ public class InventoryK extends InventoryCheck implements PostPredictionListener
         }
 
         if (!wasOpen) {
-            openTime = now;
+            openTime = effectiveInventoryOpenTime(now);
             wasOpen = true;
         }
 
@@ -41,12 +54,13 @@ public class InventoryK extends InventoryCheck implements PostPredictionListener
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
         if (player.serverOpenedInventoryThisTick) return;
         if (now - player.joinTime < 5000) return;
-        if (player.packetStateData.isSlowedByUsingItem()) return;
         if (player.wasTouchingWater || player.wasTouchingLava) return;
         if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming || player.isClimbing) return;
         if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null) return;
         if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10)) return;
         if (player.uncertaintyHandler.influencedByBouncyBlock()) return;
+        if (player.uncertaintyHandler.isSteppingOnSlime || player.uncertaintyHandler.wasSteppingOnSlime
+                || player.uncertaintyHandler.isSteppingOnHoney || player.uncertaintyHandler.isSteppingOnIce) return;
         if (isPushUncertain()) return;
         if (now - player.lastBlockPlaceUseItem < 80L) return;
         if (now - openTime < 300) {
@@ -65,7 +79,12 @@ public class InventoryK extends InventoryCheck implements PostPredictionListener
         double dx = player.x - player.lastX;
         double dz = player.z - player.lastZ;
         double horizontal = Math.hypot(dx, dz);
-        boolean moving = horizontal > (airborne ? 0.28 : 0.2);
+        if (slowedMovementExempt(horizontal)) {
+            buffer = Math.max(0, buffer - 0.25);
+            reward();
+            return;
+        }
+        boolean moving = horizontal > (airborne ? 0.12 : 0.05);
 
         if (!moving) {
             buffer = Math.max(0, buffer - 0.25);

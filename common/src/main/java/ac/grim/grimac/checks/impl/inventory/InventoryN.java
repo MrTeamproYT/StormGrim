@@ -8,6 +8,7 @@ import ac.grim.grimac.utils.anticheat.update.PredictionComplete;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCloseWindow;
 
 @CheckData(name = "InventoryN", stableKey = "grim.inventory.jump_open", setback = 1, decay = 0.25, description = "Jumped while inventory was open", experimental = true)
 public class InventoryN extends InventoryCheck implements PostPredictionListener {
@@ -23,8 +24,9 @@ public class InventoryN extends InventoryCheck implements PostPredictionListener
     public void onPacketReceive(PacketReceiveEvent event) {
         super.onPacketReceive(event);
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-            long now = System.currentTimeMillis();
-            boolean recentClick = now - player.lastInventoryClickAt <= 100L;
+            WrapperPlayClientCloseWindow close = new WrapperPlayClientCloseWindow(event);
+            if (!isRealClose(close.getWindowId())) return;
+            boolean recentClick = player.recentInventoryClick(100L);
             if (recentClick && buffer > 0.5) {
                 if (flagAndAlert("close-jump")) {
                     if (!isNoSetbackPermission()) closeInventory();
@@ -39,24 +41,23 @@ public class InventoryN extends InventoryCheck implements PostPredictionListener
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
         if (!predictionComplete.isChecked()) return;
         long now = System.currentTimeMillis();
-        boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0;
+        boolean open = inventoryContextActive();
         if (!open) {
             wasOpen = false;
-            buffer = Math.max(0, buffer - 0.25);
+            buffer = Math.max(0, buffer - (inventoryClosePending() ? 0.1 : 0.25));
             reward();
             return;
         }
         if (!wasOpen) {
-            openTime = player.hasInventoryOpen ? player.lastInventoryOpen : now;
+            openTime = effectiveInventoryOpenTime(now);
             wasOpen = true;
         }
         if (player.serverOpenedInventoryThisTick) return;
-        if (now - openTime < 200) return;
+        if (now - openTime < 50) return;
         if (now - player.joinTime < 5000) return;
         if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
-        if (player.packetStateData.isSlowedByUsingItem()) return;
         if (player.wasTouchingWater || player.wasTouchingLava) return;
         if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming || player.isClimbing) return;
         if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null) return;
@@ -72,7 +73,7 @@ public class InventoryN extends InventoryCheck implements PostPredictionListener
         }
 
         buffer++;
-        if (buffer > 0 && flagAndAlert("dy=" + String.format(java.util.Locale.ROOT, "%.3f", player.y - player.lastY))) {
+        if (buffer > 1.0 && flagAndAlert("dy=" + String.format(java.util.Locale.ROOT, "%.3f", player.y - player.lastY))) {
             if (!isNoSetbackPermission()) {
                 closeInventory();
             }

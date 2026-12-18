@@ -3,9 +3,13 @@ package ac.grim.grimac.checks.impl.inventory;
 import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.type.InventoryCheck;
 import ac.grim.grimac.player.GrimPlayer;
+import ac.grim.grimac.utils.inventory.inventory.AbstractContainerMenu;
+import ac.grim.grimac.utils.inventory.inventory.DispenserMenu;
+import ac.grim.grimac.utils.inventory.inventory.HopperMenu;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCloseWindow;
 
 import java.util.Locale;
 
@@ -27,12 +31,14 @@ public class ChestStealer extends InventoryCheck {
     public void onPacketReceive(PacketReceiveEvent event) {
         super.onPacketReceive(event);
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
+            WrapperPlayClientCloseWindow close = new WrapperPlayClientCloseWindow(event);
+            if (!isRealClose(close.getWindowId())) return;
             handleClose();
             return;
         }
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
-        if (!player.hasInventoryOpen || click.getWindowId() == 0) {
+        if (!isContainerWindow(click.getWindowId())) {
             reset();
             return;
         }
@@ -59,25 +65,41 @@ public class ChestStealer extends InventoryCheck {
         int slot = click.getSlot();
         long delta = lastClickAt > 0 ? now - lastClickAt : 1000L;
 
-        if (lastClickAt > 0 && delta < 5L) {
-            lastSlot = slot;
-            return;
-        }
         lastClickAt = now;
 
-        boolean dragStep = isDragStep(lastSlot, slot, 9);
+        boolean dragStep = isDragStep(lastSlot, slot, dragWidth(lastSlot, slot));
+        boolean quickCraft = type == WrapperPlayClientClickWindow.WindowClickType.QUICK_CRAFT;
         lastSlot = slot;
+
+        if (quickCraft || dragStep) {
+            buffer = Math.max(0, buffer - 0.25);
+            lastSlot = slot;
+            if (buffer > 10.0) buffer = 10.0;
+            return;
+        }
 
         if (delta < 40L) {
             fastClicks++;
-            if (!dragStep) streakHasJump = true;
+            streakHasJump = true;
             buffer += 1.25;
         } else if (delta < 70L) {
             fastClicks++;
-            if (!dragStep) streakHasJump = true;
+            streakHasJump = true;
             buffer += 0.75;
         } else if (delta < 100L) {
-            buffer += 0.25;
+            fastClicks++;
+            streakHasJump = true;
+            buffer += 0.4;
+        } else if (delta < 130L) {
+            fastClicks++;
+            streakHasJump = true;
+            buffer += 0.35;
+        } else if (delta < 180L) {
+            buffer += 0.15;
+        } else if (delta < 300L) {
+            buffer = Math.max(0, buffer - 0.15);
+            fastClicks = Math.max(0, fastClicks - 1);
+            if (fastClicks == 0) streakHasJump = false;
         } else {
             buffer = Math.max(0, buffer - 0.5);
             fastClicks = Math.max(0, fastClicks - 1);
@@ -104,6 +126,19 @@ public class ChestStealer extends InventoryCheck {
         if (buffer > 10.0) buffer = 10.0;
     }
 
+    private int dragWidth(int fromSlot, int toSlot) {
+        AbstractContainerMenu menu = player.inventory.menu;
+        if (menu == null) return 9;
+        int containerSlots = Math.max(0, menu.getSlots().size() - 36);
+        if (containerSlots <= 0) return 9;
+        boolean containerArea = fromSlot >= 0 && toSlot >= 0
+                && fromSlot < containerSlots && toSlot < containerSlots;
+        if (!containerArea) return 9;
+        if (menu instanceof HopperMenu) return 5;
+        if (menu instanceof DispenserMenu) return 3;
+        return Math.min(9, containerSlots);
+    }
+
     private static boolean isDragStep(int fromSlot, int toSlot, int width) {
         if (fromSlot == Integer.MIN_VALUE || toSlot < 0 || fromSlot < 0 || width <= 0) return false;
         int dRow = Math.abs((fromSlot / width) - (toSlot / width));
@@ -114,7 +149,7 @@ public class ChestStealer extends InventoryCheck {
     private void handleClose() {
         long now = System.currentTimeMillis();
         boolean quickCloseBurst = windowStart > 0 && now - windowStart <= 1200L;
-        if (quickCloseBurst && totalClicks >= 6 && fastClicks >= 5 && buffer >= 3.5) {
+        if (quickCloseBurst && totalClicks >= 8 && fastClicks >= 6 && buffer >= 4.0) {
             if (flagAndAlert(String.format(Locale.ROOT, "closeBurst fast=%d total=%d buf=%.2f windowMs=%d", fastClicks, totalClicks, buffer, (now - windowStart)))) {
                 player.blockInventoryInteractions();
             }

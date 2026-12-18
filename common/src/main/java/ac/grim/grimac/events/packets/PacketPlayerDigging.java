@@ -1,6 +1,7 @@
 package ac.grim.grimac.events.packets;
 
 import ac.grim.grimac.GrimAPI;
+import ac.grim.grimac.checks.impl.packetorder.PacketOrderProcessor;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.item.ItemBehaviour;
 import ac.grim.grimac.utils.item.ItemBehaviourRegistry;
@@ -27,6 +28,9 @@ import org.jetbrains.annotations.NotNull;
 
 public class PacketPlayerDigging extends PacketListenerAbstract {
 
+    private static final long RELEASE_USE_COOLDOWN_MS = 60L;
+    private static final int SLOT_CHANGE_GRACE_TICKS = 2;
+
     public PacketPlayerDigging() {
         super(PacketListenerPriority.LOW);
     }
@@ -52,10 +56,39 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
         final ItemBehaviour itemBehaviour = ItemBehaviourRegistry.getItemBehaviour(player, material);
 
         if (itemBehaviour.canUse(item, player.compensatedWorld, player, hand)) {
+            if (!player.packetStateData.isSlowedByUsingItem()) {
+                player.packetStateData.itemUseSlotChangeGraceUsed = false;
+            }
             player.packetStateData.slowedByUsingItemTransaction = player.lastTransactionReceived.get();
             player.packetStateData.setSlowedByUsingItem(true);
             player.packetStateData.itemInUseHand = hand;
         }
+    }
+
+    private static void noteItemRelease(GrimPlayer player) {
+        player.lastItemReleaseTimestamp = System.currentTimeMillis();
+        player.lastItemReleaseTick = player.packetOrderProcessor.getTickCounter();
+    }
+
+    private static boolean releaseTooSoon(GrimPlayer player) {
+        if (player.lastItemReleaseTimestamp < 0L) return false;
+        long elapsed = System.currentTimeMillis() - player.lastItemReleaseTimestamp;
+        if (elapsed >= RELEASE_USE_COOLDOWN_MS) return false;
+        PacketOrderProcessor processor = player.packetOrderProcessor;
+        if (processor == null) return false;
+        return processor.getTickCounter() - player.lastItemReleaseTick <= SLOT_CHANGE_GRACE_TICKS;
+    }
+
+    private static void handleUseSlotChange(GrimPlayer player) {
+        if (player.canSkipTicks()) {
+            if (!player.packetStateData.itemUseSlotChangeGraceUsed) {
+                player.packetStateData.itemUseSlotChangeGraceUsed = true;
+                player.checkManager.getNoSlow().didSlotChangeLastTick = true;
+            }
+            return;
+        }
+        player.packetStateData.setSlowedByUsingItem(false);
+        player.checkManager.getNoSlow().didSlotChangeLastTick = true;
     }
 
     @Override
@@ -63,13 +96,14 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
         if (event.getPacketType() == PacketType.Play.Client.PLAYER_DIGGING) {
             WrapperPlayClientPlayerDigging dig = new WrapperPlayClientPlayerDigging(event);
             if (dig.getAction() != DiggingAction.RELEASE_USE_ITEM) return;
-
             final GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
             if (player == null) return;
 
             boolean wasUsingItem = player.packetStateData.isSlowedByUsingItem();
             player.packetStateData.setSlowedByUsingItem(false);
+            player.packetStateData.itemUseSlotChangeGraceUsed = false;
             player.packetStateData.slowedByUsingItemTransaction = player.lastTransactionReceived.get();
+            if (wasUsingItem) noteItemRelease(player);
 
             if (wasUsingItem && PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_13)) {
                 ItemStack hand = player.inventory.getItemInHand(player.packetStateData.itemInUseHand);
@@ -86,9 +120,8 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
                 boolean slotChanged = player.packetStateData.itemInUseHand != InteractionHand.OFF_HAND
                         && player.packetStateData.getSlowedByUsingItemSlot() != player.packetStateData.lastSlotSelected;
 
-                if (slotChanged) {
-                    player.packetStateData.setSlowedByUsingItem(false);
-                    player.checkManager.getNoSlow().didSlotChangeLastTick = true;
+                if (slotChanged && !releaseTooSoon(player)) {
+                    handleUseSlotChange(player);
                 }
             }
         } else if (event.getPacketType() == PacketType.Play.Client.HELD_ITEM_CHANGE) {
@@ -110,9 +143,8 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
                 }
 
                 boolean usingInMainHand = player.packetStateData.isSlowedByUsingItem() && player.packetStateData.itemInUseHand == InteractionHand.MAIN_HAND;
-                if (usingInMainHand && player.canSkipTicks() && !player.isTickingReliablyFor(3)) {
-                    player.packetStateData.setSlowedByUsingItem(false);
-                    player.checkManager.getNoSlow().didSlotChangeLastTick = true;
+                if (usingInMainHand && player.canSkipTicks() && !player.isTickingReliablyFor(3) && !releaseTooSoon(player)) {
+                    handleUseSlotChange(player);
                 }
             }
             player.packetStateData.lastSlotSelected = slot;

@@ -24,7 +24,6 @@ public class TriggerG extends Check implements PacketReceiveListener {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
-        if (!TriggerH.hasEvidence(player)) buffer = 0;
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
             ticksSinceAttack++;
             return;
@@ -59,8 +58,9 @@ public class TriggerG extends Check implements PacketReceiveListener {
         }
         double ratio = quantized / (double) count;
         if (ratio >= 0.9) {
+            boolean evidence = TriggerH.hasEvidence(player);
             buffer++;
-            if (buffer > 4 && TriggerH.hasEvidence(player)) {
+            if (buffer > (evidence ? 4 : 10)) {
                 flagAndAlert("ratio=" + String.format(java.util.Locale.ROOT, "%.2f", ratio));
             }
         } else {

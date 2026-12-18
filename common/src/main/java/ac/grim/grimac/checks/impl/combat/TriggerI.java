@@ -49,7 +49,6 @@ public class TriggerI extends Check implements PacketReceiveListener {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
-        if (!TriggerH.hasEvidence(player)) buffer = 0.0D;
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) return;
 
         int entityId = TriggerUtil.getAttackEntityId(event);
@@ -79,7 +78,8 @@ public class TriggerI extends Check implements PacketReceiveListener {
                                 + " look=" + String.format(Locale.ROOT, "%.2f", lookDelta)
                                 + " switch=" + (now - lastAttackMs) + "ms");
                     }
-                    if (++buffer > samples && TriggerH.hasEvidence(player)) {
+                    int required = TriggerH.hasEvidence(player) ? samples : samples * 2 + 1;
+                    if (++buffer > required) {
                         if (flagAndAlert("angle=" + String.format(Locale.ROOT, "%.1f", angle)
                                 + " look=" + String.format(Locale.ROOT, "%.1f", lookDelta)
                                 + " switch=" + (now - lastAttackMs) + "ms")) {

@@ -1,19 +1,18 @@
 package ac.grim.grimac.checks.type;
 
 import ac.grim.grimac.player.GrimPlayer;
-import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
-import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCloseWindow;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerCloseWindow;
 import org.jetbrains.annotations.MustBeInvokedByOverriders;
 
 public class InventoryCheck extends BlockPlaceCheck implements PacketReceiveListener {
-    // Impossible transaction ID
+
     protected static final long NONE = Long.MAX_VALUE;
 
     protected long closeTransaction = NONE;
     protected int closePacketsToSkip;
+    private boolean closingInventory;
 
     public InventoryCheck(GrimPlayer player) {
         super(player);
@@ -21,11 +20,35 @@ public class InventoryCheck extends BlockPlaceCheck implements PacketReceiveList
 
     @Override
     protected void onFlag() {
-        player.blockInventoryInteractions();
+        if (violations >= 1.0) {
+            player.blockInventoryInteractions();
+        }
     }
 
-    // Entity, piston and world-collision pushes move the player without any inventory input.
-    // Movement-sensitive inventory checks must not treat that motion as the player walking.
+
+
+    private long quickEpisodeId = -1L;
+    private boolean quickEpisodeAllowed;
+
+    protected boolean singleQuickOpenClickClose(long now) {
+        if (player.inventorySession == null) return false;
+        long id = player.inventorySession.episodeId();
+        if (quickEpisodeId != id) {
+            quickEpisodeId = id;
+            long begin = Math.max(player.inventorySession.startAt(), player.inventorySession.lastOpenAt());
+            long click = player.inventorySession.lastClickAt();
+            long close = player.inventorySession.lastCloseAt();
+            quickEpisodeAllowed = begin > 0L && click >= begin && now - begin <= 400L
+                    && (close <= 0L || (close >= click && close - begin <= 400L));
+        }
+        return quickEpisodeAllowed && now - Math.max(player.inventorySession.startAt(),
+                player.inventorySession.lastOpenAt()) <= 400L;
+    }
+
+    protected boolean slowedMovementExempt(double horizontal) {
+        return player.packetStateData.isSlowedByUsingItem() && horizontal <= 0.08D;
+    }
+
     protected boolean isPushUncertain() {
         if (player.uncertaintyHandler == null || player.compensatedEntities.self == null) return false;
 
@@ -47,55 +70,172 @@ public class InventoryCheck extends BlockPlaceCheck implements PacketReceiveList
         return false;
     }
 
+
+
+
+    protected boolean isContainerWindow(int windowId) {
+        return player.inventory.isContainerWindow(windowId);
+    }
+
+    protected boolean isPlayerInventoryWindow(int windowId) {
+        return player.inventory.isPlayerInventoryWindow(windowId);
+    }
+
+    protected boolean isKnownWindow(int windowId) {
+        return player.inventory.isKnownWindow(windowId);
+    }
+
+
+    protected boolean isRealClose(int windowId) {
+        return !player.inventory.isFakeClose(windowId);
+    }
+
+
+
+    protected boolean isSyntheticClose() {
+        return closingInventory || player.inventory.isSyntheticClose();
+    }
+
+
+    protected long inventoryActivityStart(long fallback) {
+        return player.inventoryActivityStart > 0L ? player.inventoryActivityStart : fallback;
+    }
+
+
+    protected long effectiveInventoryOpenTime(long now) {
+        if (player.inventorySession != null && player.inventorySession.startAt() > 0L) {
+            return player.inventorySession.startAt();
+        }
+        return inventoryActivityStart(player.lastInventoryOpen > 0L
+                ? player.lastInventoryOpen
+                : (player.lastInventoryClickAt > 0L ? player.lastInventoryClickAt : now));
+    }
+
+    protected boolean inventoryContextActive() {
+
+        if (player.inventoryContextActive()) return true;
+        if (player.hasInventoryOpen && !inventoryClosePending()) return true;
+        return inventoryCycleSuspicious(System.currentTimeMillis());
+    }
+
+    protected boolean inventoryGuiOpen() {
+        if (inventoryClosePending()) return false;
+        return player.hasInventoryOpen
+                || player.inventory.openWindowID != 0
+                || player.inventory.serverOpenWindowID != 0;
+    }
+
+    protected boolean recentInventoryClick(long windowMs) {
+        if (player.recentInventoryClick(windowMs)) return true;
+        return player.lastInventoryClickAt > 0L
+                && System.currentTimeMillis() - player.lastInventoryClickAt <= windowMs;
+    }
+
+    /**
+     * Applies a suspicion-preserving decay for a tick that was skipped due to a
+     * legitimate exemption. Repeated exempt ticks reduce the decay rate based on
+     * the exempt share of the episode, and a small suspicion carry is never wiped
+     * by one exemption.
+     */
+    protected double decayOnExempt(double buffer, double requestedDecay) {
+        if (buffer <= 0.0D) return 0.0D;
+        if (player.inventorySession == null) {
+            return Math.max(0.0D, buffer - requestedDecay * 0.5D);
+        }
+        player.inventorySession.recordExemption();
+        double ratio = player.inventorySession.exemptRatio();
+        double factor = ratio > 0.75D ? 0.15D : (ratio > 0.5D ? 0.35D : 0.5D);
+        double floor = Math.min(buffer, 0.05D);
+        return Math.max(floor, buffer - requestedDecay * factor);
+    }
+
+    protected boolean inventoryClosePending() {
+        return player.inventoryContainerClosePending();
+    }
+
+    protected boolean inventoryCycleSuspicious(long now) {
+        return player.inventoryCycleSuspicious(now);
+    }
+
     @Override
     @MustBeInvokedByOverriders
     public void onPacketReceive(final PacketReceiveEvent event) {
         if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
-            if (System.currentTimeMillis() < player.inventoryInteractionBlockedUntil && shouldModifyPackets()) {
-                event.setCancelled(true);
-                player.onPacketCancel();
+            long now = System.currentTimeMillis();
+
+
+
+            if (now < player.inventoryInteractionBlockedUntil) {
                 player.inventory.needResend = true;
+                if (shouldModifyPackets()) {
+                    event.setCancelled(true);
+                    player.onPacketCancel();
+                }
                 return;
             }
-            // Disallow any clicks if inventory is closing
-            if (closeTransaction != NONE && shouldModifyPackets()) {
-                event.setCancelled(true);
-                player.onPacketCancel();
+
+            if (closeTransaction != NONE) {
                 player.inventory.needResend = true;
+                if (shouldModifyPackets()) {
+                    event.setCancelled(true);
+                    player.onPacketCancel();
+                }
             }
         } else if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-            // Players with high ping can close inventory faster than send transaction back
-            if (closeTransaction != NONE && closePacketsToSkip-- <= 0) {
-                closeTransaction = NONE;
+
+
+
+            if (closeTransaction != NONE && closePacketsToSkip > 0) {
+                closePacketsToSkip--;
             }
         }
     }
 
     public void closeInventory() {
-        if (closeTransaction != NONE) {
+        if (closeTransaction != NONE || closingInventory) {
             return;
         }
 
-        int windowId = player.inventory.openWindowID;
+        closingInventory = true;
+        try {
 
-        player.user.writePacket(new WrapperPlayServerCloseWindow(windowId));
 
-        // Force close inventory on server side
-        closePacketsToSkip = 1; // Sending close packet to itself, so skip it
-        PacketEvents.getAPI().getProtocolManager().receivePacket(
-                player.user.getChannel(), new WrapperPlayClientCloseWindow(windowId)
-        );
+            int windowId = player.inventory.openWindowID != 0
+                    ? player.inventory.openWindowID
+                    : player.inventory.serverOpenWindowID;
 
-        player.sendTransaction();
+            player.user.writePacket(new WrapperPlayServerCloseWindow(windowId));
 
-        int transaction = player.lastTransactionSent.get();
-        closeTransaction = transaction;
-        player.latencyUtils.addRealTimeTask(transaction, () -> {
-            if (closeTransaction == transaction) {
-                closeTransaction = NONE;
+
+
+
+            long now = System.currentTimeMillis();
+            boolean selfInventoryClose = player.inventory.openWindowID == 0
+                    && player.inventory.serverOpenWindowID == 0;
+            player.lastInventoryCloseAt = now;
+            if (selfInventoryClose) {
+                player.recordSelfInventoryClose(now);
             }
-        });
+            player.hasInventoryOpen = false;
+            if (player.inventorySession != null) player.inventorySession.onClose(now);
+            player.inventory.closeActiveInventory();
+            player.inventoryDesyncStatus = ac.grim.grimac.utils.inventory.InventoryDesyncStatus.NOT_DESYNCED;
 
-        player.user.flushPackets();
+            player.sendTransaction();
+
+            int transaction = player.lastTransactionSent.get();
+            closeTransaction = transaction;
+            closePacketsToSkip = 0;
+            player.latencyUtils.addRealTimeTask(transaction, () -> {
+                if (closeTransaction == transaction) {
+                    closeTransaction = NONE;
+                    closePacketsToSkip = 0;
+                }
+            });
+
+            player.user.flushPackets();
+        } finally {
+            closingInventory = false;
+        }
     }
 }

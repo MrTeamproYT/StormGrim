@@ -33,6 +33,8 @@ public class PacketOrderC extends Check implements PreViaPacketReceiveListener {
     private int requiredEntity;
     private InteractionHand requiredHand;
     private boolean requiredSneaking;
+    private double mismatchBuffer;
+    private double tickSkipBuffer;
 
     public PacketOrderC(final GrimPlayer player) {
         super(player);
@@ -72,19 +74,26 @@ public class PacketOrderC extends Check implements PreViaPacketReceiveListener {
                             player.onPacketCancel();
                         }
                     } else if (packet.getEntityId() != requiredEntity || packet.getHand() != requiredHand || sneaking != requiredSneaking) {
-                        if (flag(V.write(verbose(), KIND_MISMATCH)
-                                .sint(requiredEntity)
-                                .sint(packet.getEntityId())
-                                .uint(VerboseCodecs.enumId(requiredHand))
-                                .uint(VerboseCodecs.enumId(packet.getHand()))
-                                .bool(requiredSneaking)
-                                .bool(sneaking)) && shouldModifyPackets()) {
-                            event.setCancelled(true);
-                            player.onPacketCancel();
+                        mismatchBuffer += 1.0;
+                        if (mismatchBuffer >= 2.0) {
+                            if (flag(V.write(verbose(), KIND_MISMATCH)
+                                    .sint(requiredEntity)
+                                    .sint(packet.getEntityId())
+                                    .uint(VerboseCodecs.enumId(requiredHand))
+                                    .uint(VerboseCodecs.enumId(packet.getHand()))
+                                    .bool(requiredSneaking)
+                                    .bool(sneaking)) && shouldModifyPackets()) {
+                                event.setCancelled(true);
+                                player.onPacketCancel();
+                            }
+                            mismatchBuffer = 0.0;
                         }
+                    } else {
+                        mismatchBuffer = Math.max(0.0, mismatchBuffer - 0.5);
                     }
 
                     sentInteractAt = false;
+                    tickSkipBuffer = Math.max(0.0, tickSkipBuffer - 0.5);
                     break;
                 case INTERACT_AT:
                     if (sentInteractAt) {
@@ -105,7 +114,10 @@ public class PacketOrderC extends Check implements PreViaPacketReceiveListener {
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
             if (sentInteractAt) {
                 sentInteractAt = false;
-                flag(writeKind(KIND_SKIPPED_INTERACT_TICK));
+                tickSkipBuffer += 1.0;
+                if (tickSkipBuffer >= 2.0 && flag(writeKind(KIND_SKIPPED_INTERACT_TICK))) {
+                    tickSkipBuffer = 0.0;
+                }
             }
         }
     }

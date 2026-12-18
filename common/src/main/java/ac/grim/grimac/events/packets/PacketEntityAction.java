@@ -53,16 +53,6 @@ public class PacketEntityAction extends PacketListenerAbstract {
                     if (!SERVER_SUPPORTS_GLIDING) return;
                     if (player.checkManager.get(ElytraN.class).onStartGliding(event)) return;
 
-                    long sinceEquip = System.currentTimeMillis() - player.lastElytraEquipAt;
-                    if (sinceEquip >= 0 && sinceEquip < 1500L && !player.inVehicle()) {
-                        player.dropElytraFromChestplate();
-                        player.getSetbackTeleportUtil().executeNonSimulatingForceResync();
-                        player.resyncGlidingState();
-                        event.setCancelled(true);
-                        player.onPacketCancel();
-                        return;
-                    }
-
                     // Block elytra if player hasn't sent position data for 2+ ticks (1.21.2+ only)
                     // On 1.21.2+ threshold is 0.0002 so position is always sent during any movement
                     // On 1.9-1.21.1 (canSkipTicks=true) threshold is 0.03 which Slow Falling can undercut

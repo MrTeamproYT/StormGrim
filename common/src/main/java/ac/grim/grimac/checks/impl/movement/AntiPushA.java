@@ -1,25 +1,56 @@
 package ac.grim.grimac.checks.impl.movement;
 
+import ac.grim.grimac.GrimAPI;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.type.PostPredictionListener;
+import ac.grim.grimac.platform.api.player.PlatformPlayer;
 import ac.grim.grimac.player.GrimPlayer;
+import ac.grim.grimac.predictionengine.EntityPushSimulator;
+import ac.grim.grimac.predictionengine.UncertaintyHandler;
 import ac.grim.grimac.utils.anticheat.update.PredictionComplete;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.data.packetentity.PacketEntity;
+import ac.grim.grimac.utils.lists.EvictingQueue;
+import ac.grim.grimac.utils.math.EntityPushMath;
+import ac.grim.grimac.utils.nmsutil.Collisions;
+import ac.grim.grimac.utils.reflection.GeyserUtil;
 import ac.grim.grimac.utils.team.EntityPredicates;
 import ac.grim.grimac.utils.team.EntityTeam;
 import ac.grim.grimac.utils.team.TeamHandler;
+import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes;
+import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerTeams.CollisionRule;
 
-@CheckData(name = "AntiPushA", description = "Ignores entity push", experimental = true, decay = 0.05)
+import java.util.Locale;
+
+/**
+ * Detects clients that ignore entity pushing.
+ *
+ * <p>The check deliberately only handles a narrow, high-confidence case: a
+ * stationary player is overlapping exactly one moving player entity, the
+ * prediction engine expects a meaningful push, and the client did not move at
+ * all. Multiple nearby entities are skipped because pushes in opposite
+ * directions can legitimately cancel each other out.</p>
+ */
+@CheckData(name = "AntiPushA", stableKey = "grim.movement.anti_push",
+        description = "Ignores entity push", experimental = true, decay = 0.05, setback = -1)
 public class AntiPushA extends Check implements PostPredictionListener {
-    private double buffer;
-    private int overlapTicks;
-    private double lastOverlap;
-    private int noSeparationTicks;
-    private int deepOverlapTicks;
-    private int centerLockTicks;
+    private static final int REQUIRED_TICKS = 15;
+    private static final int CLEAN_RESET_TICKS = 5;
+    // Player push is at most ~0.039 per axis at the collision edge. Smaller
+    // pushes are ignored because they are too close to normal position noise.
+    private static final double MIN_EXPECTED_PUSH = 0.015;
+    private static final double MAX_STILL_MOVEMENT = 0.01;
+    private static final double MIN_TARGET_SPEED = 0.02;
+    private static final double MIN_VERTICAL_OVERLAP = 0.10;
+    private static final double MIN_HORIZONTAL_OVERLAP = 0.08;
+
+    private PacketEntity target;
+    private int sustainedTicks;
+    private int cleanTicks;
+    private boolean flaggedEpisode;
 
     public AntiPushA(GrimPlayer player) {
         super(player);
@@ -27,174 +58,241 @@ public class AntiPushA extends Check implements PostPredictionListener {
 
     @Override
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
-        if (!predictionComplete.isChecked()) return;
-        if (player.inVehicle() || player.isFlying || player.wasFlying || player.isGliding || player.isSwimming) return;
-        if (player.wasTouchingWater || player.wasTouchingLava || player.isInBed) return;
-        if (player.compensatedEntities.self.isDead) return;
-        if (player.packetStateData.lastPacketWasTeleport || player.packetStateData.lastPacketWasOnePointSeventeenDuplicate) return;
-        if (player.compensatedEntities.self.inVehicle()) return;
-        if (player.gamemode == GameMode.SPECTATOR || player.gamemode == GameMode.CREATIVE) return;
-        if (System.currentTimeMillis() - player.joinTime < 8000) return;
-        if (player.getSetbackTeleportUtil().blockOffsets) return;
-        if (player.isClimbing || player.riptideSpinAttackTicks >= 0) return;
-        if (player.likelyKB != null || player.firstBreadExplosion != null) {
-            decay();
-            return;
-        }
-        if (player.getTransactionPing() > 250) {
-            decay();
-            return;
-        }
-        if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(3)
-                || player.uncertaintyHandler.influencedByBouncyBlock()
-                || player.uncertaintyHandler.isSteppingOnSlime
-                || player.uncertaintyHandler.wasSteppingOnSlime
-                || player.uncertaintyHandler.wasAffectedByStuckSpeed()) {
-            decay();
-            return;
-        }
-        if (player.horizontalCollision) {
-            decay();
+        if (!predictionComplete.isChecked() || !canCheck()) {
+            reset();
             return;
         }
 
         SimpleCollisionBox self = player.boundingBox;
         if (self == null) {
-            decay();
+            reset();
             return;
         }
 
-        TeamHandler teamHandler = player.checkManager.get(TeamHandler.class);
-        EntityTeam playerTeam = teamHandler != null ? teamHandler.getPlayerTeam() : null;
-        if (playerTeam != null && playerTeam.getCollisionRule() == com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerTeams.CollisionRule.NEVER) {
-            decay();
-            return;
-        }
-        int collisions = 0;
-        double maxOverlap = 0.0;
-        double minCenterDist = Double.MAX_VALUE;
-        for (PacketEntity entity : player.compensatedEntities.entityMap.values()) {
-            if (!entity.isPushable()) continue;
-            if (entity.isBoat) continue;
-            SimpleCollisionBox box = entity.getPossibleCollisionBoxes();
-            if (box == null || !self.isCollided(box)) continue;
-            EntityTeam entityTeam = teamHandler != null ? teamHandler.getEntityTeam(entity) : null;
-            if (!EntityPredicates.canBePushedBy(entityTeam, playerTeam)) continue;
-
-            double overlapX = Math.min(self.maxX, box.maxX) - Math.max(self.minX, box.minX);
-            double overlapZ = Math.min(self.maxZ, box.maxZ) - Math.max(self.minZ, box.minZ);
-            if (overlapX <= 0.03 || overlapZ <= 0.03) continue;
-            maxOverlap = Math.max(maxOverlap, Math.min(overlapX, overlapZ));
-            double selfCenterX = (self.minX + self.maxX) * 0.5;
-            double selfCenterZ = (self.minZ + self.maxZ) * 0.5;
-            double otherCenterX = (box.minX + box.maxX) * 0.5;
-            double otherCenterZ = (box.minZ + box.maxZ) * 0.5;
-            double cdx = selfCenterX - otherCenterX;
-            double cdz = selfCenterZ - otherCenterZ;
-            minCenterDist = Math.min(minCenterDist, Math.sqrt(cdx * cdx + cdz * cdz));
-            collisions++;
-        }
-
-        if (collisions == 0 || maxOverlap < 0.08) {
-            decay();
+        // EntityPushSimulator already knows whether this client/server pair
+        // supports entity pushing. A non-empty range also proves that the push
+        // was part of this tick's prediction.
+        EntityPushSimulator.PushRange range = player.uncertaintyHandler.pushRange;
+        if (range == null || range.isEmpty() || range.entityCount != 1) {
+            cleanTick();
             return;
         }
 
-        overlapTicks++;
-        if (maxOverlap >= lastOverlap - 0.01) {
-            noSeparationTicks++;
-        } else {
-            noSeparationTicks = Math.max(0, noSeparationTicks - 1);
+        Candidate candidate = findCandidate(self);
+        if (candidate == null) {
+            cleanTick();
+            return;
         }
-        if (maxOverlap >= 0.18) deepOverlapTicks++; else deepOverlapTicks = Math.max(0, deepOverlapTicks - 1);
-        if (minCenterDist < 0.35) centerLockTicks++; else centerLockTicks = Math.max(0, centerLockTicks - 1);
-        lastOverlap = maxOverlap;
+
+        // Use the actual centre-to-centre push, not the midpoint of the
+        // simulator range: the range always includes zero as a legal no-push
+        // value, so its midpoint is only half of the real push.
+        double selfX = (self.minX + self.maxX) * 0.5;
+        double selfZ = (self.minZ + self.maxZ) * 0.5;
+        double expectedX = EntityPushMath.pushX(selfX, selfZ, candidate.x, candidate.z);
+        double expectedZ = EntityPushMath.pushZ(selfX, selfZ, candidate.x, candidate.z);
+        double expectedPush = Math.hypot(expectedX, expectedZ);
+        if (expectedPush < MIN_EXPECTED_PUSH) {
+            cleanTick();
+            return;
+        }
+
+        // Confirm that the simulator saw this same push. The range is widened
+        // for tick-skip/interpolation uncertainty, hence the small tolerance.
+        if (!withinRange(expectedX, range.minX, range.maxX)
+                || !withinRange(expectedZ, range.minZ, range.maxZ)) {
+            cleanTick();
+            return;
+        }
 
         double dx = player.x - player.lastX;
         double dz = player.z - player.lastZ;
-        double horizontalSq = dx * dx + dz * dz;
-        double horizontal = Math.sqrt(horizontalSq);
-        boolean moving = horizontalSq > 0.0004;
-        boolean sprinting = player.isSprinting;
-        boolean jumping = !player.onGround || !player.lastOnGround;
-        boolean sneaking = player.isSneaking;
-        boolean still = horizontalSq < 0.0001;
-        boolean nearlyStill = horizontalSq < 0.0016;
+        double actualMovement = Math.hypot(dx, dz);
 
-        int requiredTicks = moving ? 18 : 28;
-        if (collisions > 1) requiredTicks -= 2;
-        if (deepOverlapTicks >= 8) requiredTicks -= 1;
-        if (centerLockTicks >= 8) requiredTicks -= 1;
-        if (still && deepOverlapTicks >= 10) requiredTicks -= 2;
-        requiredTicks = Math.max(14, requiredTicks);
-        if (overlapTicks < requiredTicks || noSeparationTicks < Math.max(10, requiredTicks - 4)) {
-            buffer = Math.max(0, buffer - 0.20);
-            return;
-        }
-        if (collisions <= 1 && still) {
-            buffer = Math.max(0, buffer - 0.25);
+        // Any real movement disproves an ignored push. This is deliberately
+        // strict: a legitimate client moves on the very first pushed tick.
+        if (actualMovement > MAX_STILL_MOVEMENT) {
+            reset();
             return;
         }
 
-        double speedWeight = 0.0;
-        if (moving) {
-            double normal = sneaking ? 0.08 : (sprinting ? 0.26 : 0.2);
-            if (jumping && sprinting) normal = 0.3;
-            else if (jumping) normal = 0.22;
-            if (horizontal >= normal) speedWeight += 0.10;
-            if (horizontal >= normal + 0.08) speedWeight += 0.10;
+        // Modern clients expose the movement input directly. Pressing W into
+        // another player must not be treated as an ignored push.
+        if (player.supportsEndTickPreVia() && player.packetStateData.knownInput.moving()) {
+            reset();
+            return;
         }
-
-        double weight = (moving ? 0.15 : 0.10) + Math.min(0.20, maxOverlap * 0.20) + speedWeight;
-        if (collisions > 1) weight += 0.10 + Math.min(0.10, (collisions - 1) * 0.05);
-        if (deepOverlapTicks >= 8) weight += 0.05;
-        if (centerLockTicks >= 8 && moving) weight += 0.10;
-        if (nearlyStill && deepOverlapTicks >= 8 && centerLockTicks >= 8 && collisions > 1) weight += 0.10;
-        if (jumping && still && overlapTicks >= 12) weight += 0.0;
-        if (sprinting && moving && noSeparationTicks >= 12) weight += 0.05;
-        if (noSeparationTicks >= 16 && maxOverlap >= 0.20 && moving) weight += 0.10;
 
         double offset = predictionComplete.getOffset();
-        boolean pushExpected = player.uncertaintyHandler.pushRange != null && !player.uncertaintyHandler.pushRange.isEmpty();
-        double expectedPush = pushExpected ? Math.max(Math.max(player.uncertaintyHandler.pushRange.maxX, -player.uncertaintyHandler.pushRange.minX),
-                Math.max(player.uncertaintyHandler.pushRange.maxZ, -player.uncertaintyHandler.pushRange.minZ)) : 0.0;
-        boolean simulationMismatch = pushExpected && noSeparationTicks >= 12 && deepOverlapTicks >= 10
-                && moving
-                && horizontal <= Math.max(0.02, expectedPush * 0.20)
-                && offset > Math.max(0.06, expectedPush * 0.75);
-        if (simulationMismatch) {
-            weight += 0.25;
-            buffer += 0.75;
-            if (buffer > 8.0 && flagAndAlert("sim ticks=" + overlapTicks + " sep=" + noSeparationTicks + " deep=" + deepOverlapTicks
-                    + " center=" + centerLockTicks + " overlap=" + fmt(maxOverlap) + " c=" + collisions + " cd=" + fmt(minCenterDist)
-                    + " spd=" + fmt(horizontal) + " expected=" + fmt(expectedPush) + " off=" + fmt(offset))) {
-                setbackIfAboveSetbackVL();
-                buffer = 4.0;
-                return;
-            }
+        if (target != candidate.entity) {
+            target = candidate.entity;
+            sustainedTicks = 0;
+            flaggedEpisode = false;
+        }
+        cleanTicks = 0;
+        sustainedTicks++;
+
+        if (sustainedTicks < REQUIRED_TICKS || flaggedEpisode) {
+            return;
         }
 
-        buffer += weight;
-        if (buffer > 12.0) {
-            if (flagAndAlert("ticks=" + overlapTicks + " sep=" + noSeparationTicks + " deep=" + deepOverlapTicks + " center=" + centerLockTicks
-                    + " overlap=" + fmt(maxOverlap) + " c=" + collisions + " cd=" + fmt(minCenterDist) + " spd=" + fmt(horizontal)
-                    + " spr=" + sprinting + " jump=" + jumping + " snk=" + sneaking)) {
-                setbackIfAboveSetbackVL();
-                buffer = 6.0;
-            } else {
-                buffer = Math.min(buffer, 12.0);
-            }
+        String verbose = "ticks=" + sustainedTicks
+                + " exp=" + fmt(expectedPush)
+                + " actual=" + fmt(actualMovement)
+                + " off=" + fmt(offset)
+                + " targetSpeed=" + fmt(candidate.speed)
+                + " overlap=" + fmt(candidate.overlap);
+        if (flag(verbose)) {
+            // One alert per sustained contact episode. The state is reset only
+            // after the entities separate, or after a real movement.
+            flaggedEpisode = true;
         }
     }
 
-    private void decay() {
-        overlapTicks = Math.max(0, overlapTicks - 1);
-        noSeparationTicks = Math.max(0, noSeparationTicks - 1);
-        if (overlapTicks == 0) lastOverlap = 0;
-        buffer = Math.max(0, buffer - 0.25);
+    private boolean canCheck() {
+        if (player.boundingBox == null) return false;
+        if (player.getClientVersion().isOlderThan(ClientVersion.V_1_9)) return false;
+        if (GeyserUtil.isBedrockPlayer(player.user.getUUID())) return false;
+        if (!player.isTickingReliablyFor(10)) return false;
+
+        if (player.inVehicle() || player.isFlying || player.wasFlying || player.isGliding || player.wasGliding
+                || player.isSwimming || player.wasSwimming) return false;
+        if (player.wasTouchingWater || player.wasTouchingLava || player.isInBed) return false;
+        if (player.compensatedEntities.self.isDead) return false;
+        if (player.packetStateData.lastPacketWasTeleport
+                || player.packetStateData.lastPacketWasOnePointSeventeenDuplicate) return false;
+        if (player.gamemode == GameMode.SPECTATOR || player.gamemode == GameMode.CREATIVE) return false;
+        if (System.currentTimeMillis() - player.joinTime < 8000) return false;
+        if (player.getSetbackTeleportUtil().blockOffsets) return false;
+        if (player.isClimbing || player.riptideSpinAttackTicks >= 0 || player.isRiptidePose) return false;
+        if (!player.onGround || !player.lastOnGround) return false;
+
+        if (player.likelyKB != null || player.firstBreadKB != null
+                || player.firstBreadExplosion != null || player.likelyExplosions != null) return false;
+        if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion()
+                || player.predictedVelocity.isTrident()) return false;
+        if (player.getTransactionPing() > 250) return false;
+        if (player.horizontalCollision) return false;
+
+        UncertaintyHandler uncertainty = player.uncertaintyHandler;
+        if (uncertainty.lastHardCollidingLerpingEntity.hasOccurredSince(10)
+                || uncertainty.lastStationaryBoatCollision.hasOccurredSince(10)
+                || uncertainty.lastVehicleSwitch.hasOccurredSince(10)
+                || uncertainty.lastGlidingChange.hasOccurredSince(10)
+                || uncertainty.lastTeleportTicks.hasOccurredSince(10)
+                || uncertainty.lastThirtyMillionHardBorder.hasOccurredSince(10)
+                || uncertainty.lastShulkerBoxNearby.hasOccurredSince(10)) return false;
+        if (uncertainty.influencedByBouncyBlock()
+                || uncertainty.isSteppingOnSlime || uncertainty.wasSteppingOnSlime
+                || uncertainty.isSteppingOnHoney || uncertainty.isSteppingOnIce
+                || uncertainty.isSteppingNearBubbleColumn || uncertainty.isSteppingNearScaffolding
+                || uncertainty.isSteppingNearShulker || uncertainty.isOrWasNearGlitchyBlock
+                || uncertainty.wasAffectedByStuckSpeed()) return false;
+        if (!uncertainty.blockPushes.isEmpty()) return false;
+        if (hasPush(uncertainty.pistonX) || hasPush(uncertainty.pistonY) || hasPush(uncertainty.pistonZ)) return false;
+        if (uncertainty.fishingRodPullBox != null) return false;
+
+        // The predicted push can be cancelled by a wall or a block next to the
+        // player. Only inspect the horizontal neighbourhood, excluding the
+        // block the player is standing on.
+        SimpleCollisionBox nearBlocks = player.boundingBox.copy();
+        nearBlocks.minY += 0.05;
+        nearBlocks.maxY -= 0.05;
+        nearBlocks.expand(0.06, 0.0, 0.06);
+        return Collisions.isEmpty(player, nearBlocks);
+    }
+
+    private Candidate findCandidate(SimpleCollisionBox self) {
+        TeamHandler teamHandler = player.checkManager.get(TeamHandler.class);
+        EntityTeam playerTeam = teamHandler != null ? teamHandler.getPlayerTeam() : null;
+        if (playerTeam != null && playerTeam.getCollisionRule() == CollisionRule.NEVER) return null;
+
+        Candidate found = null;
+        for (PacketEntity entity : player.compensatedEntities.entityMap.values()) {
+            if (entity == null || entity.isDead || entity.riding != null) continue;
+            if (!EntityTypes.PLAYER.equals(entity.getType()) || !entity.isPushable()) continue;
+            if (entity.getUuid() == null) continue;
+
+            SimpleCollisionBox box = entity.getPossibleCollisionBoxes();
+            if (box == null) continue;
+
+            double verticalOverlap = Math.min(self.maxY, box.maxY) - Math.max(self.minY, box.minY);
+            if (verticalOverlap < MIN_VERTICAL_OVERLAP) continue;
+
+            double overlapX = Math.min(self.maxX, box.maxX) - Math.max(self.minX, box.minX);
+            double overlapZ = Math.min(self.maxZ, box.maxZ) - Math.max(self.minZ, box.minZ);
+            double overlap = Math.min(overlapX, overlapZ);
+            if (overlap < MIN_HORIZONTAL_OVERLAP) continue;
+
+            // "Possible" boxes include the old and new interpolation positions.
+            // Such a box is not reliable evidence of a current overlap.
+            if (entity.hasUnconfirmedInterpolation()) return null;
+
+            EntityTeam entityTeam = teamHandler != null ? teamHandler.getEntityTeam(entity) : null;
+            if (!EntityPredicates.canBePushedBy(entityTeam, playerTeam)) continue;
+
+            // Creative/spectator players are not pushable in vanilla. A missing
+            // platform player is an NPC or a stale entity, so it is not safe to
+            // use as evidence either.
+            PlatformPlayer other = GrimAPI.INSTANCE.getPlatformPlayerFactory().getFromUUID(entity.getUuid());
+            if (other == null) continue;
+            GameMode otherGameMode = other.getGameMode();
+            if (otherGameMode == GameMode.CREATIVE || otherGameMode == GameMode.SPECTATOR) continue;
+            if (GeyserUtil.isBedrockPlayer(entity.getUuid())) continue;
+
+            double targetSpeed = Math.hypot(entity.interpVelEstimate[0], entity.interpVelEstimate[2]);
+            if (targetSpeed < MIN_TARGET_SPEED) continue;
+
+            // Require exactly one candidate. Two overlapping players can push
+            // in opposite directions and legitimately cancel the movement.
+            if (found != null) return null;
+            found = new Candidate(entity, overlap, targetSpeed,
+                    (box.minX + box.maxX) * 0.5, (box.minZ + box.maxZ) * 0.5);
+        }
+        return found;
+    }
+
+    private static boolean withinRange(double value, double min, double max) {
+        return value >= min - 0.03 && value <= max + 0.03;
+    }
+
+    private static boolean hasPush(EvictingQueue<Double> values) {
+        for (double value : values) {
+            if (value != 0.0) return true;
+        }
+        return false;
+    }
+
+    private void cleanTick() {
+        if (++cleanTicks >= CLEAN_RESET_TICKS) {
+            reset();
+        }
+    }
+
+    private void reset() {
+        target = null;
+        sustainedTicks = 0;
+        cleanTicks = 0;
+        flaggedEpisode = false;
     }
 
     private static String fmt(double value) {
-        return String.format(java.util.Locale.ROOT, "%.3f", value);
+        return String.format(Locale.ROOT, "%.3f", value);
+    }
+
+    private static final class Candidate {
+        private final PacketEntity entity;
+        private final double overlap;
+        private final double speed;
+        private final double x;
+        private final double z;
+
+        private Candidate(PacketEntity entity, double overlap, double speed, double x, double z) {
+            this.entity = entity;
+            this.overlap = overlap;
+            this.speed = speed;
+            this.x = x;
+            this.z = z;
+        }
     }
 }

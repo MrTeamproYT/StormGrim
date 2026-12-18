@@ -12,6 +12,7 @@ import com.github.retrooper.packetevents.event.PacketSendEvent;
 import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClientStatus;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClientStatus.Action;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
@@ -29,12 +30,17 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
             GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
             if (player == null) return;
 
+            player.inventorySession.onMove(System.currentTimeMillis(),
+                    Math.hypot(player.x - player.lastX, player.z - player.lastZ));
+            player.inventorySession.recordTick(player.inventoryContextActive());
+            player.inventory.expireClientClaimedClose(System.currentTimeMillis());
+
             if (player.hasInventoryOpen && isNearNetherPortal(player)) {
                 handleInventoryClose(player, InventoryDesyncStatus.NETHER_PORTAL);
             }
         }
 
-        // Client Status is sent in 1.7-1.8
+
         if (event.getPacketType() == PacketType.Play.Client.CLIENT_STATUS) {
             WrapperPlayClientClientStatus wrapper = new WrapperPlayClientClientStatus(event);
 
@@ -46,25 +52,57 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
             }
         }
 
-        // We need to do this due to 1.9 not sending anymore the inventory action in the Client Status
-        if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
+
+        if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW && !event.isCancelled()) {
             GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
             if (player == null) return;
             long now = System.currentTimeMillis();
-            player.lastInventoryClickAt = now;
-            player.inventoryInteractionUntil = now + 600L;
-            if (player.inventoryDebug) {
-                try {
-                    com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow click = new com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow(event);
-                    ac.grim.grimac.utils.anticheat.LogUtil.info("[PlayerDebug] " + player.user.getName() + " CLICK slot=" + click.getSlot() + " button=" + click.getButton() + " type=" + click.getWindowClickType() + " window=" + click.getWindowId() + " invOpen=" + player.hasInventoryOpen + " ms=" + now);
-                } catch (Throwable ignored) {
+            if (now < player.inventoryInteractionBlockedUntil) {
+
+                return;
+            }
+            WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
+            int windowId = click.getWindowId();
+            int menuSize = player.inventory.menu == null ? 0 : player.inventory.menu.getSlots().size();
+            int clickSlot = click.getSlot();
+
+
+
+            int maxSlotExclusive = windowId == 0 ? menuSize : Math.max(menuSize, 128);
+            boolean validSlot = clickSlot == -999 || (clickSlot >= -1 && clickSlot < maxSlotExclusive);
+            boolean validWindow = player.inventory.isKnownWindow(windowId)
+                    && player.inventory.acceptsClicks(windowId)
+                    && click.getWindowClickType() != WrapperPlayClientClickWindow.WindowClickType.UNKNOWN
+                    && validSlot;
+            if (!validWindow) {
+
+
+                if (player.inventoryDebug) {
+                    ac.grim.grimac.utils.anticheat.LogUtil.info("[PlayerDebug] " + player.user.getName() + " CLICK-INVALID slot=" + click.getSlot() + " button=" + click.getButton() + " type=" + click.getWindowClickType() + " window=" + windowId + " invOpen=" + player.hasInventoryOpen + " ms=" + now);
                 }
+                return;
             }
 
-            // TODO: Remove this check after we finish the before ViaVersion injection
-            // Explanation: On 1.7 and 1.8 we have OPEN_INVENTORY_ACHIEVEMENT on CLIENT_STATUS packet
-            // but after Via translation this information gets lost
-            // This is a workaround to atleast make our inventory checks work "decently" in 1.8 clients for 1.9+ servers
+            boolean openBeforeClick = player.hasInventoryOpen;
+            player.inventoryOpenBeforeClick = openBeforeClick;
+            player.inventoryRecentBeforeClick = player.isInventoryInteractionRecent();
+            if (windowId == 0 && player.inventory.isPlayerInventoryWindow(windowId)
+                    && !openBeforeClick && player.lastSelfInventoryCloseAt > 0L
+                    && now - player.lastSelfInventoryCloseAt <= 250L) {
+                player.recordInventoryQuickReopen(now);
+            }
+
+            player.lastInventoryClickAt = now;
+            player.inventoryInteractionUntil = now + 600L;
+            player.inventorySession.onClick(now, openBeforeClick, player.isConfirmedFakeCloseCycle(400L, now));
+            if (player.inventoryDebug) {
+                ac.grim.grimac.utils.anticheat.LogUtil.info("[PlayerDebug] " + player.user.getName() + " CLICK slot=" + click.getSlot() + " button=" + click.getButton() + " type=" + click.getWindowClickType() + " window=" + windowId + " invOpen=" + player.hasInventoryOpen + " ms=" + now);
+            }
+
+
+
+
+
             if (PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_9)
                     && player.getClientVersion().isOlderThanOrEquals(ClientVersion.V_1_8)) {
                 handleInventoryOpen(player);
@@ -82,8 +120,12 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
             com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCloseWindow close =
                     new com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCloseWindow(event);
             int id = close.getWindowId();
-            int open = player.inventory.openWindowID;
-            if (open != 0 && id != open) {
+            if (player.inventory.isFakeClose(id)) {
+                return;
+            }
+
+            if (id != 0 && player.inventory.claimClientClose(id)) {
+                handleClientClaimedContainerClose(player, id);
                 return;
             }
 
@@ -135,8 +177,14 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
 
             player.sendTransaction();
 
-            player.latencyUtils.addRealTimeTask(player.lastTransactionSent.get(),
-                    () -> handleInventoryClose(player, InventoryDesyncStatus.NOT_DESYNCED));
+
+
+            player.latencyUtils.addRealTimeTask(player.lastTransactionSent.get(), () -> {
+                player.inventoryDesyncStatus = InventoryDesyncStatus.NOT_DESYNCED;
+                if (player.inventoryDebug) {
+                    ac.grim.grimac.utils.anticheat.LogUtil.info("[PlayerDebug] " + player.user.getName() + " SERVER-CLOSE-CONFIRMED ms=" + System.currentTimeMillis());
+                }
+            });
         }
     }
 
@@ -144,18 +192,52 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
         long now = System.currentTimeMillis();
         if (!player.hasInventoryOpen) {
             player.lastInventoryOpen = now;
+
+
+
+            if (player.lastInventoryCloseAt == 0L || now - player.lastInventoryCloseAt > 1500L) {
+                if (player.inventoryActivityStart == 0L || player.canResetInventoryActivity(now)) {
+                    player.inventoryActivityStart = now;
+                    player.inventorySession.startEpisode(now);
+                }
+            }
         }
 
         player.hasInventoryOpen = true;
         player.inventoryInteractionUntil = Math.max(player.inventoryInteractionUntil, now + 600L);
+        player.inventorySession.onOpen(now);
         if (player.inventoryDebug && player.lastInventoryOpen == now) {
             ac.grim.grimac.utils.anticheat.LogUtil.info("[PlayerDebug] " + player.user.getName() + " OPEN invOpen=" + player.hasInventoryOpen + " ms=" + now);
         }
     }
 
+
+
+
+
+
+    private void handleClientClaimedContainerClose(GrimPlayer player, int windowId) {
+
+
+        if (player.inventoryDebug) {
+            ac.grim.grimac.utils.anticheat.LogUtil.info("[PlayerDebug] " + player.user.getName() + " CLOSE-CLAIM window=" + windowId + " ms=" + System.currentTimeMillis());
+        }
+    }
+
     private void handleInventoryClose(GrimPlayer player, InventoryDesyncStatus desyncStatus) {
-        player.lastInventoryCloseAt = System.currentTimeMillis();
+        long now = System.currentTimeMillis();
+        boolean selfInventoryClose = player.inventory.openWindowID == 0
+                && player.inventory.serverOpenWindowID == 0;
+        player.lastInventoryCloseAt = now;
+        if (selfInventoryClose) {
+            if (player.lastInventoryClickAt > 0L && now - player.lastInventoryClickAt <= 120L) {
+                player.recordRapidInventoryClickClose(now);
+            }
+            player.recordSelfInventoryClose(now);
+        }
         player.hasInventoryOpen = false;
+        player.inventorySession.onClose(now);
+        player.inventory.closeActiveInventory();
         player.inventoryDesyncStatus = desyncStatus;
         if (player.inventoryDebug) {
             ac.grim.grimac.utils.anticheat.LogUtil.info("[PlayerDebug] " + player.user.getName() + " CLOSE status=" + desyncStatus + " ms=" + player.lastInventoryCloseAt);
@@ -163,7 +245,7 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
     }
 
     public InventoryDesyncStatus getContainerDesyncStatus(GrimPlayer player, String legacyType, int modernType) {
-        // Closing beacon with the cross button cause desync in 1.7-1.8
+
         if (player.getClientVersion().isOlderThanOrEquals(ClientVersion.V_1_8) &&
                 ("minecraft:beacon".equals(legacyType) || modernType == 8)) {
             return player.inventoryDesyncStatus = InventoryDesyncStatus.BEACON;
@@ -177,11 +259,11 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
     }
 
     public boolean isNearNetherPortal(GrimPlayer player) {
-        // Going inside nether portal with opened inventory cause desync, fixed in 1.12.2
+
         if (player.getClientVersion().isOlderThanOrEquals(ClientVersion.V_1_12_1) &&
                 player.pointThreeEstimator.isNearNetherPortal) {
             PacketEntitySelf playerEntity = player.compensatedEntities.self;
-            // Client ignore nether portal if player has passengers or riding an entity
+
             return !playerEntity.inVehicle() && playerEntity.passengers.isEmpty();
         }
 

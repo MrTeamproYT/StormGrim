@@ -173,11 +173,11 @@ public class PacketSpoofVisibility extends PacketListenerAbstract {
                     }
                     continue;
                 }
-                double dx = viewer.x - (pos.x + 0.5);
-                double dy = (viewer.y + viewer.getEyeHeight()) - (pos.y + 0.5);
-                double dz = viewer.z - (pos.z + 0.5);
-                double distSq = dx * dx + dy * dy + dz * dz;
-                if (distSq > SpoofVisibilityManager.maxDistance() * SpoofVisibilityManager.maxDistance()) continue;
+                if (!SpoofVisibilityManager.shouldHideContainer(viewer, pos)) {
+                    SpoofVisibilityManager.ViewerState st = SpoofVisibilityManager.get(user);
+                    if (st != null) st.hiddenContainers.remove(pos);
+                    continue;
+                }
                 SpoofVisibilityManager.ViewerState st = SpoofVisibilityManager.state(user);
                 st.hiddenContainers.put(pos, stateBlock);
                 block.setBlockState(WrappedBlockState.getByGlobalId(replacementBlockId(viewer, pos)));
@@ -224,11 +224,10 @@ public class PacketSpoofVisibility extends PacketListenerAbstract {
             }
             return;
         }
-        double dx = viewer.x - (pos.x + 0.5);
-        double dy = (viewer.y + viewer.getEyeHeight()) - (pos.y + 0.5);
-        double dz = viewer.z - (pos.z + 0.5);
-        double distSq = dx * dx + dy * dy + dz * dz;
-        if (distSq > SpoofVisibilityManager.maxDistance() * SpoofVisibilityManager.maxDistance()) return;
+        if (!SpoofVisibilityManager.shouldHideContainer(viewer, pos)) {
+            if (st != null) st.hiddenContainers.remove(pos);
+            return;
+        }
         if (st == null) st = SpoofVisibilityManager.state(user);
         st.hiddenContainers.put(pos, stateBlock);
         change.setBlockState(WrappedBlockState.getByGlobalId(replacementBlockId(viewer, pos)));

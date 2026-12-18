@@ -40,10 +40,14 @@ public class InventoryX extends InventoryCheck {
         }
 
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-            if (inventoryOpenAt != 0 && System.currentTimeMillis() - inventoryOpenAt > 1000L) {
+            long now = System.currentTimeMillis();
+            boolean longSession = inventoryOpenAt != 0 && now - inventoryOpenAt > 1000L;
+            inventoryOpenAt = 0;
+            if (!longSession) {
+                buffer = 0.0;
+            } else {
                 buffer = Math.max(0, buffer - 0.5);
             }
-            inventoryOpenAt = 0;
             return;
         }
 
@@ -56,28 +60,27 @@ public class InventoryX extends InventoryCheck {
 
         long now = System.currentTimeMillis();
         long sinceClick = now - lastInventoryClickAt;
-        long openDuration = inventoryOpenAt == 0 ? 0L : now - inventoryOpenAt;
         if (sinceClick < 0L || sinceClick > 450L) {
             buffer = Math.max(0, buffer - 0.05);
             return;
         }
 
+        long openDuration = inventoryOpenAt == 0 ? 0L : now - inventoryOpenAt;
         boolean shortSession = openDuration > 0L && openDuration < 900L;
-        boolean closedInventory = !player.hasInventoryOpen;
-        if (!shortSession && !closedInventory) {
+        if (!shortSession) {
             buffer = Math.max(0, buffer - 0.05);
             return;
         }
 
         buffer += 1.0;
-        if (buffer > 1.0 && flagAndAlert(String.format(Locale.ROOT, "sinceClick=%dms open=%dms closed=%s slot=%d", sinceClick, openDuration, closedInventory, lastInventoryClickSlot))) {
+        if (buffer > 2.0 && flagAndAlert(String.format(Locale.ROOT, "sinceClick=%dms open=%dms slot=%d", sinceClick, openDuration, lastInventoryClickSlot))) {
             if (shouldModifyPackets()) {
                 event.setCancelled(true);
                 player.onPacketCancel();
                 player.inventory.needResend = true;
             }
             closeInventory();
-            buffer = 0.5;
+            buffer = 1.0;
         }
     }
 

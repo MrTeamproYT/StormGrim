@@ -10,6 +10,7 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow.WindowClickType;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPickItem;
 
 @CheckData(name = "CrashF", stableKey = "grim.crash.button_crash", description = "Sent an inventory click with an invalid button or slot value")
 public class CrashF extends Check implements PacketReceiveListener {
@@ -22,6 +23,16 @@ public class CrashF extends Check implements PacketReceiveListener {
 
     @Override
     public void onPacketReceive(final PacketReceiveEvent event) {
+        if (event.getPacketType() == PacketType.Play.Client.PICK_ITEM) {
+            WrapperPlayClientPickItem pick = new WrapperPlayClientPickItem(event);
+            int pickSlot = pick.getSlot();
+            if (pickSlot < 0 || pickSlot > 8) {
+                flagAndAlert(V.write(verbose()).uint(0).sint(pickSlot).bool(true).sint(pickSlot));
+                event.setCancelled(true);
+                player.onPacketCancel();
+            }
+            return;
+        }
         if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
             WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
             WindowClickType clickType = click.getWindowClickType();
@@ -30,7 +41,6 @@ public class CrashF extends Check implements PacketReceiveListener {
             int slot = click.getSlot();
             int clickTypeId = VerboseCodecs.enumId(clickType);
 
-            // Negative window IDs are invalid for normal container interactions.
             if (windowId < 0) {
                 flagAndAlert(V.write(verbose()).uint(clickTypeId).sint(button).bool(true).sint(slot));
                 event.setCancelled(true);
@@ -38,18 +48,13 @@ public class CrashF extends Check implements PacketReceiveListener {
                 return;
             }
 
-            // No vanilla click type uses a button outside 0..40 (40 is the offhand SWAP button).
-            // A huge positive button can be used as an array/array-list index by some server code.
-            // -1 and -999 are the two "outside the window" slot sentinels used by the protocol.
-            if (button < 0 || button > 40 || (slot < -1 && slot != -999)) {
+            if (button < 0 || button > 40 || (slot < -1 && slot != -999) || (button == 40 && slot == -1)) {
                 flagAndAlert(V.write(verbose()).uint(clickTypeId).sint(button).bool(true).sint(slot));
                 event.setCancelled(true);
                 player.onPacketCancel();
                 return;
             }
 
-            // SWAP uses hotbar buttons 0..8 or offhand button 40, plus a real slot; negative/outside
-            // values can crash downstream inventory handlers on some server implementations.
             if (clickType == WindowClickType.SWAP) {
                 if (button < 0 || (button > 8 && button != 40) || slot < 0) {
                     flagAndAlert(V.write(verbose()).uint(clickTypeId).sint(button).bool(true).sint(slot));
@@ -58,21 +63,29 @@ public class CrashF extends Check implements PacketReceiveListener {
                     return;
                 }
             } else if (clickType == WindowClickType.QUICK_MOVE && button < 0) {
-                // Preserve the original pre-1.21 shift-click guard.
                 flagAndAlert(V.write(verbose()).uint(clickTypeId).sint(button).bool(false).sint(0));
                 event.setCancelled(true);
                 player.onPacketCancel();
                 return;
             }
 
-            // Upper slot bound for known menus. -1/-999 are "outside" sentinels and are intentionally
-            // left alone; only a positive out-of-range slot is rejected here.
+            if (clickType == WindowClickType.UNKNOWN) {
+                if (slot < 0 || slot > 35) {
+                    flagAndAlert(V.write(verbose()).uint(clickTypeId).sint(button).bool(true).sint(slot));
+                    event.setCancelled(true);
+                    player.onPacketCancel();
+                    return;
+                }
+            }
+
             int maxSlot = -1;
             if (windowId == 0) {
-                maxSlot = 46; // player inventory slots 0..45
+                maxSlot = 46;
             } else if (windowId == player.inventory.openWindowID
                     && !(player.inventory.menu instanceof ac.grim.grimac.utils.inventory.inventory.NotImplementedMenu)) {
                 maxSlot = player.inventory.menu.getSlots().size();
+            } else if (windowId == player.inventory.serverOpenWindowID) {
+                maxSlot = 1025;
             }
             if (slot >= 0 && ((maxSlot > 0 && slot >= maxSlot) || slot > 1024)) {
                 flagAndAlert(V.write(verbose()).uint(clickTypeId).sint(button).bool(true).sint(slot));

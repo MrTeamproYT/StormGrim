@@ -1,7 +1,9 @@
 package ac.grim.grimac.ml;
 
 import org.yaml.snakeyaml.DumperOptions;
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -43,6 +45,7 @@ public final class MlModelIO {
         root.put("auc", model.auc);
         root.put("log-loss", model.logLoss);
         root.put("threshold", model.threshold);
+        root.put("group-split", model.groupSplit);
         root.put("feature-names", new ArrayList<>(model.featureNames));
 
         DumperOptions options = new DumperOptions();
@@ -66,7 +69,7 @@ public final class MlModelIO {
         if (file == null || !Files.isRegularFile(file)) return null;
         Object parsed;
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            parsed = new Yaml().load(reader);
+            parsed = new Yaml(new SafeConstructor(new LoaderOptions())).load(reader);
         }
         if (!(parsed instanceof Map<?, ?> map)) return null;
 
@@ -93,6 +96,7 @@ public final class MlModelIO {
         model.auc = decimal(map.get("auc"), 0.0);
         model.logLoss = decimal(map.get("log-loss"), 0.0);
         model.threshold = decimal(map.get("threshold"), 0.5);
+        model.groupSplit = map.containsKey("group-split") ? Boolean.TRUE.equals(map.get("group-split")) : true;
         model.featureNames = strings(map.get("feature-names"));
         if (!model.valid()) return null;
         if (model.inputSize != MlFeatures.SIZE || model.featureVersion != MlFeatures.VERSION) return null;

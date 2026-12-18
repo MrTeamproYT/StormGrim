@@ -28,23 +28,33 @@ public class InventoryAA extends InventoryCheck {
         if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
         if (System.currentTimeMillis() - player.joinTime < 5000) return;
-        if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming) return;
+        if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming || player.wasSwimming) return;
+        if (player.wasTouchingWater || player.wasTouchingLava) return;
+        if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion()
+                || player.predictedVelocity.isTrident() || player.firstBreadKB != null
+                || player.firstBreadExplosion != null || player.likelyKB != null || player.likelyExplosions != null) return;
+        if (player.uncertaintyHandler.influencedByBouncyBlock()
+                || player.uncertaintyHandler.isSteppingOnSlime
+                || player.uncertaintyHandler.wasSteppingOnSlime
+                || player.uncertaintyHandler.isSteppingOnHoney
+                || player.uncertaintyHandler.isSteppingOnIce) return;
         if (isPushUncertain()) return;
-        if (!player.hasInventoryOpen && !player.isInventoryInteractionRecent(150)) {
+        if (!player.inventoryContextActive()) {
             buffer = Math.max(0, buffer - 0.25);
             movingClickTimes.clear();
             return;
         }
 
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
-        if (click.getWindowId() != player.inventory.openWindowID && click.getWindowId() != 0) return;
+        if (!isKnownWindow(click.getWindowId())) return;
         if (click.getSlot() < 0) return;
 
         double dx = player.x - player.lastX;
         double dz = player.z - player.lastZ;
         double horizontal = Math.hypot(dx, dz);
-        boolean moving = horizontal > 0.08 || player.isSprinting
-                || (player.supportsEndTickPreVia() && player.packetStateData.knownInput.moving());
+
+
+        boolean moving = horizontal > 0.05;
 
         long now = System.currentTimeMillis();
         while (!movingClickTimes.isEmpty() && now - movingClickTimes.peekFirst() > 3000L) {

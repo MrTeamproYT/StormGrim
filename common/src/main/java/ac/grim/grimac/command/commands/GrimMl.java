@@ -72,6 +72,9 @@ public class GrimMl implements BuildableCommand {
                     + " &7| AUC: &f" + MlManager.percent(model.auc * 100.0)
                     + " &7| F1: &f" + MlManager.percent(model.f1 * 100.0)
                     + " &7| threshold: &f" + String.format(Locale.ROOT, "%.2f", model.threshold)));
+            if (!model.groupSplit) {
+                sender.sendMessage(line(sender, "&cValidation metrics unreliable: player-group split was not possible (need at least 2 distinct players with cheat and legitimate samples)."));
+            }
             sender.sendMessage(line(sender, "&7Top features: &f" + topFeatures(model)));
             if (model.trainedAt != null && !model.trainedAt.isBlank()) {
                 sender.sendMessage(line(sender, "&7Trained at: &f" + model.trainedAt));

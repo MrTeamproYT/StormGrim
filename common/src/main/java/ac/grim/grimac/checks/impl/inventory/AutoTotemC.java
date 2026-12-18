@@ -15,15 +15,19 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPl
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityStatus;
 
-// Inspired by TotemGuard by Bram1903 (https://github.com/Bram1903/TotemGuard)
-// Detects suspicious re-totem packet sequence after totem pop
+
+
 @CheckData(name = "AutoTotemC", configName = "AutoTotem", description = "Checks for suspicious swap sequence after totem pop", decay = 0.025)
 public class AutoTotemC extends Check implements PacketReceiveListener, PacketSendListener {
+
+    private static final long CONTAINER_PATH_WINDOW_MS = 600L;
 
     private int totemPopTransaction = -1;
     private boolean popConfirmed = false;
     private int swapCount = 0;
     private int flyingsSincePop = 0;
+    private int flyingsSinceSwap = 0;
+    private long lastSwapAt = 0L;
     private double buffer;
     private boolean debug = false;
     private boolean digging;
@@ -48,6 +52,8 @@ public class AutoTotemC extends Check implements PacketReceiveListener, PacketSe
                 popConfirmed = false;
                 swapCount = 0;
                 flyingsSincePop = 0;
+                flyingsSinceSwap = 0;
+                lastSwapAt = 0L;
             }
         }
     }
@@ -64,6 +70,7 @@ public class AutoTotemC extends Check implements PacketReceiveListener, PacketSe
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())
                 || event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END) {
             flyingsSincePop++;
+            if (swapCount > 0) flyingsSinceSwap++;
             if (flyingsSincePop > 8 && swapCount == 0) {
                 popConfirmed = false;
             }
@@ -74,8 +81,9 @@ public class AutoTotemC extends Check implements PacketReceiveListener, PacketSe
 
         if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
             WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
-            if (click.getWindowId() == 0 && (
-                    click.getWindowClickType() == WrapperPlayClientClickWindow.WindowClickType.SWAP
+            WrapperPlayClientClickWindow.WindowClickType type = click.getWindowClickType();
+            if (player.inventory.isKnownWindow(click.getWindowId())
+                    && (type == WrapperPlayClientClickWindow.WindowClickType.SWAP
                     || click.getSlot() == 45)) {
                 isSwap = true;
             }
@@ -96,23 +104,28 @@ public class AutoTotemC extends Check implements PacketReceiveListener, PacketSe
 
         if (isSwap) {
             swapCount++;
+            flyingsSinceSwap = 0;
+            lastSwapAt = System.currentTimeMillis();
         }
 
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-            if (swapCount > 0 && flyingsSincePop <= 1) {
-                buffer += flyingsSincePop == 0 ? 1.0 : 0.75;
+            long sinceSwap = lastSwapAt > 0L ? System.currentTimeMillis() - lastSwapAt : Long.MAX_VALUE;
+            if (swapCount > 0 && sinceSwap >= 0L && sinceSwap <= CONTAINER_PATH_WINDOW_MS) {
+                double gain = sinceSwap <= 50L ? 1.0 : sinceSwap <= 150L ? 0.85 : sinceSwap <= 350L ? 0.6 : 0.5;
+                buffer += gain;
                 boolean diggingWhileSwap = digging && (System.currentTimeMillis() - diggingStartMs) <= 5000L;
                 if (diggingWhileSwap) buffer += 0.75;
 
                 if (debug) {
                     ac.grim.grimac.utils.anticheat.LogUtil.info("[AutoTotemC] " + player.user.getName()
-                            + " pop+swap+close fast, swaps=" + swapCount + " flyings=" + flyingsSincePop + " digging=" + diggingWhileSwap + " buffer=" + buffer);
+                            + " pop+swap+close, swaps=" + swapCount + " sinceSwap=" + sinceSwap + "ms"
+                            + " flyingsSinceSwap=" + flyingsSinceSwap
+                            + " flyingsSincePop=" + flyingsSincePop + " digging=" + diggingWhileSwap + " buffer=" + buffer);
                 }
 
                 if (buffer > 4) {
-                    if (flagAndAlert("swaps=" + swapCount + " flyings=" + flyingsSincePop + " digging=" + diggingWhileSwap)) {
+                    if (flagAndAlert("swaps=" + swapCount + " sinceSwap=" + sinceSwap + "ms flyings=" + flyingsSinceSwap + " digging=" + diggingWhileSwap)) {
                         player.blockInventoryInteractions();
-                        player.dropTotemsFromHands();
                     }
                     buffer = 1;
                 }
@@ -123,6 +136,8 @@ public class AutoTotemC extends Check implements PacketReceiveListener, PacketSe
 
             popConfirmed = false;
             swapCount = 0;
+            flyingsSinceSwap = 0;
+            lastSwapAt = 0L;
         }
     }
 }

@@ -29,7 +29,7 @@ public class AutoCrystalA extends InventoryCheck {
         PacketEntity entity = player.compensatedEntities.entityMap.get(interact.getEntityId());
         if (entity == null || entity.getType() != EntityTypes.END_CRYSTAL) return;
 
-        if (!player.hasInventoryOpen) {
+        if (!player.inventoryContextActive()) {
             buffer = Math.max(0, buffer - 0.25);
             return;
         }

@@ -12,10 +12,10 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientTa
 @CheckData(name = "CrashH", stableKey = "grim.crash.invalid_tab_complete", description = "Sent a tab complete request with invalid or excessive length")
 public class CrashH extends Check implements PacketReceiveListener {
     private static final Verbose V = Verbose.of("[(length)|(invalid)] length={sint}");
-    private static final int MAX_TAB_COMPLETES_PER_WINDOW = 20;
+    private static final int MAX_TAB_COMPLETES_PER_WINDOW = 4;
     private static final long TAB_COMPLETE_WINDOW_NANOS = 50_000_000L;
     private long tabWindowStart;
-    private int tabCompletesInWindow; // netty-thread only
+    private int tabCompletesInWindow;
 
     public CrashH(GrimPlayer player) {
         super(player);
@@ -34,7 +34,6 @@ public class CrashH extends Check implements PacketReceiveListener {
                 tabCompletesInWindow = 0;
             }
 
-            // Flood guard: tab completion is expensive on the server/main thread.
             if (++tabCompletesInWindow > MAX_TAB_COMPLETES_PER_WINDOW) {
                 event.setCancelled(true);
                 player.onPacketCancel();
@@ -44,14 +43,12 @@ public class CrashH extends Check implements PacketReceiveListener {
                 return;
             }
 
-            // general length limit
             if (length > (!player.canUseGameMasterBlocks() ? 256 : 32500)) {
                 event.setCancelled(true);
                 player.onPacketCancel();
                 flagAndAlert(V.write(verbose()).bool(true).sint(length));
                 return;
             }
-            // paper's patch
             final int index;
             if (length > 64 && ((index = text.indexOf(' ')) == -1 || index >= 64)) {
                 event.setCancelled(true);

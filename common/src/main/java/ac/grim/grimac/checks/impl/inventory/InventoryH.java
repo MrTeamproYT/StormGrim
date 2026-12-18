@@ -21,7 +21,7 @@ public class InventoryH extends InventoryCheck {
 
         // Vanilla client cannot interact with container slots while sleeping.
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
-        if (click.getWindowId() == player.inventory.openWindowID || click.getWindowId() == 0) {
+        if (isKnownWindow(click.getWindowId())) {
             if (flagAndAlert("window=" + click.getWindowId())) {
                 event.setCancelled(true);
                 player.onPacketCancel();

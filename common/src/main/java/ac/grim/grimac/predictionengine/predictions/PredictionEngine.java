@@ -134,7 +134,12 @@ public class PredictionEngine {
             boolean checkNoSlow = player.packetStateData.isSlowedByUsingItem() && !clientVelAfterInput.isFlipItem();
             double reducedOffset = 0;
             if (clientVelAfterInput.isKnockback() || clientVelAfterInput.isExplosion() || checkNoSlow) {
-                reducedOffset = player.uncertaintyHandler.reduceOffset(Math.sqrt(resultAccuracy));
+                boolean previousStrict = player.uncertaintyHandler.beginStrictBoatOffsets();
+                try {
+                    reducedOffset = player.uncertaintyHandler.reduceOffset(Math.sqrt(resultAccuracy));
+                } finally {
+                    player.uncertaintyHandler.restoreStrictBoatOffsets(previousStrict);
+                }
             }
 
             if (clientVelAfterInput.isKnockback()) {
@@ -201,6 +206,7 @@ public class PredictionEngine {
 
         player.clientVelocity = realBeforeCollisionMovement.clone();
         player.predictedVelocity = bestCollisionVel; // Set predicted vel to get the vector types later in the move method
+        player.checkManager.getNoSlow().handleChosenVector(bestCollisionVel.isFlipItem());
         player.stuckSpeedMultiplier = bestCollisionVel.stuckSpeedMultiplier;
         player.boundingBox = originalBB;
 

@@ -18,6 +18,8 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEn
 @CheckData(name = "AutoTotemB", configName = "AutoTotem", description = "Checks for inhuman totem re-equip consistency", decay = 0.025)
 public class AutoTotemB extends Check implements PacketReceiveListener, PacketSendListener {
 
+    private static final int OFFHAND_SLOT = 45;
+
     private long totemPopTime = 0;
     private int totemPopTransaction = -1;
     private final EvictingQueue<Long> intervals = new EvictingQueue<>(10);
@@ -33,10 +35,11 @@ public class AutoTotemB extends Check implements PacketReceiveListener, PacketSe
 
     @Override
     public void onReload(ConfigManager config) {
-        minSamples = config.getIntElse("AutoTotem.b.min-samples", 1);
+        minSamples = config.getIntElse("AutoTotem.b.min-samples", 3);
         maxSD = config.getDoubleElse("AutoTotem.b.max-sd", 50.0);
         maxMean = config.getIntElse("AutoTotem.b.max-mean", 500);
         debug = config.getBooleanElse("AutoTotem.b.debug", false);
+        if (minSamples < 3) minSamples = 3;
     }
 
     @Override
@@ -60,8 +63,9 @@ public class AutoTotemB extends Check implements PacketReceiveListener, PacketSe
         if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
             WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
             WrapperPlayClientClickWindow.WindowClickType type = click.getWindowClickType();
-            boolean offhandSlot = click.getSlot() == 45;
-            boolean swapOffhand = type == WrapperPlayClientClickWindow.WindowClickType.SWAP && (click.getButton() == 40 || offhandSlot);
+            boolean offhandSlot = click.getSlot() == OFFHAND_SLOT;
+            boolean swapOffhand = type == WrapperPlayClientClickWindow.WindowClickType.SWAP
+                    && (click.getButton() == 40 || offhandSlot);
             boolean pickupOffhand = offhandSlot && (type == WrapperPlayClientClickWindow.WindowClickType.PICKUP
                     || type == WrapperPlayClientClickWindow.WindowClickType.PICKUP_ALL
                     || type == WrapperPlayClientClickWindow.WindowClickType.QUICK_MOVE);

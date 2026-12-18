@@ -34,6 +34,7 @@ public class PacketOrderE extends Check implements PacketReceiveListener, PostPr
 
     private final ArrayDeque<Integer> flags = new ArrayDeque<>();
     private boolean setback;
+    private double skipBuffer;
 
     /** Expands the flag bitmask into the template's individual bool fields. */
     private Verbose.Writer write(int flags) {
@@ -54,14 +55,27 @@ public class PacketOrderE extends Check implements PacketReceiveListener, PostPr
         if (event.getPacketType() == PacketType.Play.Client.HELD_ITEM_CHANGE) {
             int currentFlags = currentFlags();
             if (currentFlags != 0) {
-                if (player.canSkipTicks() && flags.add(currentFlags) || flagAndAlert(write(currentFlags))) {
-                    if (shouldModifyPackets()) {
+                boolean flagged;
+                if (player.canSkipTicks()) {
+                    flags.add(currentFlags);
+                    skipBuffer += 1.0;
+                    flagged = skipBuffer > 3.0 && flagAndAlert(write(currentFlags));
+                    if (flagged) {
+                        if (shouldModifyPackets()) {
+                            event.setCancelled(true);
+                            player.onPacketCancel();
+                        }
+                        skipBuffer = 1.0;
+                    }
+                } else {
+                    flagged = flagAndAlert(write(currentFlags));
+                    if (flagged && shouldModifyPackets()) {
                         event.setCancelled(true);
                         player.onPacketCancel();
                     }
-                    if (player.packetOrderProcessor.isUsing()) {
-                        setback = true;
-                    }
+                }
+                if (flagged && player.packetOrderProcessor.isUsing()) {
+                    setback = true;
                 }
             }
         }
@@ -77,17 +91,12 @@ public class PacketOrderE extends Check implements PacketReceiveListener, PostPr
             return;
         }
 
-        if (player.isTickingReliablyFor(3)) {
-            for (int currentFlags : flags) {
-                if (flag(write(currentFlags)) && setback) {
-                    setback = false;
-                    setbackIfAboveSetbackVL();
-                }
-            }
+        if (setback && skipBuffer >= 2.0) {
+            setbackIfAboveSetbackVL();
         }
-
         setback = false;
         flags.clear();
+        skipBuffer = Math.max(0.0, skipBuffer - 0.1);
     }
 
     private int currentFlags() {

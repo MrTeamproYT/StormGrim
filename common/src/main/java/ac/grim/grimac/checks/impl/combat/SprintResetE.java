@@ -13,9 +13,11 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientIn
 @CheckData(name = "SprintResetE", description = "Consistent pre-attack sprint stop pattern", experimental = true)
 public class SprintResetE extends Check implements PacketReceiveListener {
     private long lastStopSprintMs = Long.MIN_VALUE / 4;
+    private long lastMatchDt = -1L;
     private boolean sprintActive;
     private int sampleCount;
     private int matches;
+    private int sameDtCount;
     private double buffer;
 
     public SprintResetE(GrimPlayer player) {
@@ -54,25 +56,35 @@ public class SprintResetE extends Check implements PacketReceiveListener {
 
         sampleCount++;
         long dt = System.currentTimeMillis() - lastStopSprintMs;
-        boolean match = dt >= 0 && dt <= 90;
+        boolean match = dt >= 0 && dt <= 120;
         if (match) {
             matches++;
-            buffer = Math.min(6.0, buffer + 1.0);
+            buffer = Math.min(8.0, buffer + 1.0);
+            if (lastMatchDt >= 0 && Math.abs(dt - lastMatchDt) <= 20L) {
+                sameDtCount++;
+            } else if (lastMatchDt >= 0) {
+                sameDtCount = Math.max(0, sameDtCount - 1);
+            }
+            lastMatchDt = dt;
         } else {
             buffer = Math.max(0.0, buffer - 0.5);
+            sameDtCount = Math.max(0, sameDtCount - 1);
         }
 
-        if (sampleCount >= 12) {
-            if (matches >= 10 && buffer >= 6.0) {
-                if (flagAndAlert("matches=" + matches + "/" + sampleCount + " dt=" + dt)) {
+        if (sampleCount >= 10) {
+            boolean constantTiming = sameDtCount >= 6 && matches >= 8;
+            if ((matches >= 9 && buffer >= 6.0) || constantTiming) {
+                if (flagAndAlert("matches=" + matches + "/" + sampleCount + " sameDt=" + sameDtCount + " dt=" + dt + "ms")) {
                     buffer = 3.0;
                     sampleCount = 0;
                     matches = 0;
+                    sameDtCount = 0;
                 }
             }
-            if (sampleCount >= 20 || matches < 5) {
+            if (sampleCount >= 20 || (sampleCount >= 12 && matches < 4)) {
                 sampleCount = 0;
                 matches = 0;
+                sameDtCount = Math.max(0, sameDtCount - 2);
                 buffer = Math.min(buffer, 2.0);
             }
         }

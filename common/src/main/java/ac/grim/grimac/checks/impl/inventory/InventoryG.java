@@ -21,7 +21,10 @@ public class InventoryG extends InventoryCheck {
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
         if (player.packetStateData.lastPacketWasTeleport) return;
+        boolean ignoreClose = event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW
+                && (isSyntheticClose() || closeTransaction != NONE || closePacketsToSkip > 0);
         super.onPacketReceive(event);
+        if (ignoreClose) return;
 
         if (event.getPacketType() == PacketType.Play.Client.CLIENT_STATUS) {
             WrapperPlayClientClientStatus status = new WrapperPlayClientClientStatus(event);
@@ -34,7 +37,7 @@ public class InventoryG extends InventoryCheck {
         if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
             com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow click =
                     new com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow(event);
-            if (click.getWindowId() == 0) {
+            if (isKnownWindow(click.getWindowId())) {
                 clientInventoryOpen = true;
             }
             return;
@@ -42,9 +45,9 @@ public class InventoryG extends InventoryCheck {
 
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
             WrapperPlayClientCloseWindow close = new WrapperPlayClientCloseWindow(event);
-            if (close.getWindowId() == 0) {
-                clientInventoryOpen = false;
-            }
+            if (!isRealClose(close.getWindowId())) return;
+            clientInventoryOpen = false;
+            buffer = 0;
             return;
         }
 
@@ -59,7 +62,10 @@ public class InventoryG extends InventoryCheck {
             }
             if (player.inVehicle() || player.isFlying || player.isGliding) return;
 
-            if (player.hasInventoryOpen || clientInventoryOpen) {
+            long now = System.currentTimeMillis();
+            boolean open = inventoryContextActive()
+                    || (clientInventoryOpen && !inventoryClosePending());
+            if (open) {
                 if (++buffer > 2 && flagAndAlert() && !isNoSetbackPermission()) {
                     closeInventory();
                     buffer = 1;

@@ -1,6 +1,7 @@
 package ac.grim.grimac.checks.impl.packetorder;
 
 import ac.grim.grimac.checks.GrimProcessor;
+import ac.grim.grimac.checks.impl.inventory.SprintWrap;
 import ac.grim.grimac.checks.type.PacketReceiveListener;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.math.GrimMath;
@@ -42,9 +43,19 @@ public final class PacketOrderProcessor extends GrimProcessor implements PacketR
     private boolean jumpingWithMount;
     private boolean stabbing;
 
+    private int tickCounter;
+
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
         final PacketTypeCommon packetType = event.getPacketType();
+        if (isTickPacket(packetType)) {
+            tickCounter++;
+        }
+
+        SprintWrap sprintWrap = player.checkManager.get(SprintWrap.class);
+        if (sprintWrap != null) {
+            sprintWrap.onPacketReceive(event);
+        }
 
         if (packetType == PacketType.Play.Client.CLIENT_STATUS && event.getServerVersion().isOlderThan(ServerVersion.V_1_12)) {
             if (new WrapperPlayClientClientStatus(event).getAction() == WrapperPlayClientClientStatus.Action.OPEN_INVENTORY_ACHIEVEMENT) {
@@ -119,8 +130,8 @@ public final class PacketOrderProcessor extends GrimProcessor implements PacketR
         }
 
         if (!player.cameraEntity.isSelf() || isTickPacket(packetType)
-                || player.getClientVersion().isOlderThan(ClientVersion.V_1_21_2)
-                && !player.compensatedWorld.isChunkLoaded(GrimMath.floor(player.x) >> 4, GrimMath.floor(player.z) >> 4)) {
+                || (player.getClientVersion().isOlderThan(ClientVersion.V_1_21_2)
+                && !player.compensatedWorld.isChunkLoaded(GrimMath.floor(player.x) >> 4, GrimMath.floor(player.z) >> 4))) {
             openingInventory = false;
             swapping = false;
             dropping = false;

@@ -17,6 +17,8 @@ public class NoSlow extends Check implements PostPredictionListener {
     private double offsetToFlag;
     private double bestOffset = 1;
     private double buffer;
+    private double flipBuffer;
+    private boolean chosenFlip;
 
     public NoSlow(GrimPlayer player) {
         super(player);
@@ -24,12 +26,23 @@ public class NoSlow extends Check implements PostPredictionListener {
 
     @Override
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
+        boolean flipChosen = chosenFlip;
+        chosenFlip = false;
         if (!predictionComplete.isChecked()) return;
 
+        if (flipChosen && player.packetStateData.isSlowedByUsingItem()) {
+            flipBuffer += 1.0;
+            if (flipBuffer > 4.0 && flagAndAlert("flip-vector ticks=" + (int) flipBuffer)) {
+                flipBuffer = 0.0;
+            }
+        } else {
+            flipBuffer = Math.max(0.0, flipBuffer - 0.5);
+        }
+
         if (player.packetStateData.isSlowedByUsingItem()) {
-            if (player.getClientVersion().isOlderThanOrEquals(ClientVersion.V_1_8) && didSlotChangeLastTick) {
+            if ((player.getClientVersion().isOlderThanOrEquals(ClientVersion.V_1_8) || player.canSkipTicks()) && didSlotChangeLastTick) {
                 didSlotChangeLastTick = false;
-                buffer = 0;
+                buffer = Math.max(0, buffer - 0.01);
             }
 
             if (player.stuckSpeedMultiplier.getX() < 0.99) {
@@ -54,6 +67,10 @@ public class NoSlow extends Check implements PostPredictionListener {
 
     public void handlePredictionAnalysis(double offset) {
         bestOffset = Math.min(bestOffset, offset);
+    }
+
+    public void handleChosenVector(boolean flip) {
+        chosenFlip = flip;
     }
 
     @Override

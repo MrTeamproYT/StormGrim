@@ -172,7 +172,6 @@ public class AutoTotemD extends InventoryCheck {
             }
             closeInventory();
             player.blockInventoryInteractions();
-            player.dropTotemsFromHands();
             buffer = Math.max(0.75, buffer - 1.0);
         } else if (buffer > 2.5) {
             buffer = 2.5;

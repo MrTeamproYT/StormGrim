@@ -5,9 +5,9 @@ import ac.grim.grimac.checks.type.InventoryCheck;
 import ac.grim.grimac.player.GrimPlayer;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
-import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCloseWindow;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -17,7 +17,6 @@ import java.util.Locale;
 public class InventoryU extends InventoryCheck {
     private final Deque<Long> clickTimes = new ArrayDeque<>();
     private long lastClickAt;
-    private long lastCloseAt;
     private double buffer;
 
     public InventoryU(GrimPlayer player) {
@@ -27,32 +26,44 @@ public class InventoryU extends InventoryCheck {
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
         super.onPacketReceive(event);
-
-        if (player.getClientVersion().isOlderThan(ClientVersion.V_1_21)) return;
-        if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
-        if (player.inVehicle() || player.compensatedEntities.self.isDead) return;
-
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-            lastCloseAt = System.currentTimeMillis();
-            buffer = Math.max(0, buffer - 0.5);
+            WrapperPlayClientCloseWindow close = new WrapperPlayClientCloseWindow(event);
+            if (!isRealClose(close.getWindowId())) return;
+
+
+            buffer = Math.max(0, buffer - 0.25);
             return;
         }
 
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
-        if (click.getWindowId() != player.inventory.openWindowID && click.getWindowId() != 0) return;
+        if (!isKnownWindow(click.getWindowId())) return;
         if (click.getSlot() < 0) return;
-        if ((!player.hasInventoryOpen && !player.isInventoryInteractionRecent(150)) || player.packetStateData.lastPacketWasTeleport) {
+        if (!player.inventoryContextActive() || player.compensatedEntities.self.isDead) {
             buffer = Math.max(0, buffer - 0.25);
             return;
         }
+        if (player.packetStateData.lastPacketWasTeleport) return;
         if (isPushUncertain()) return;
+
+        if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) {
+            clickTimes.clear();
+            lastClickAt = 0;
+            return;
+        }
+        if (player.inVehicle() || player.isInBed
+                || player.isFlying || player.wasFlying || player.isGliding || player.wasGliding
+                || player.isSwimming || player.wasSwimming || player.wasTouchingWater || player.wasTouchingLava) {
+            clickTimes.clear();
+            lastClickAt = 0;
+            return;
+        }
 
         long now = System.currentTimeMillis();
 
         long delta = lastClickAt == 0 ? -1L : now - lastClickAt;
         lastClickAt = now;
-        if (delta < 0 || delta > 1500L) {
+        if (delta < 0 || delta > 1200L) {
             clickTimes.clear();
             clickTimes.addLast(now);
             return;
@@ -87,7 +98,9 @@ public class InventoryU extends InventoryCheck {
         double spread = max - min;
         double burstRatio = fast / (double) intervals;
 
-        double z = -7.0;
+
+
+        double z = -1.5;
         z += clamp01((140.0 - mean) / 90.0) * 2.2;
         z += clamp01((35.0 - std) / 35.0) * 2.6;
         z += clamp01((45.0 - spread) / 45.0) * 1.8;
@@ -97,10 +110,23 @@ public class InventoryU extends InventoryCheck {
 
         double dx = player.x - player.lastX;
         double dz = player.z - player.lastZ;
-        boolean moving = (dx * dx + dz * dz) > 0.0001 || player.isSprinting;
+        boolean moving = (dx * dx + dz * dz) > 0.0025 || player.isSprinting
+                || (player.supportsEndTickPreVia() && player.packetStateData.knownInput.moving());
         if (!moving) prob *= 0.35;
 
-        if (prob >= 0.965 && mean <= 120.0 && std <= 28.0 && spread <= 70.0 && burstRatio >= 0.6) {
+
+
+
+        double cv = mean > 0 ? std / mean : 1.0;
+        boolean regularTempo = intervals >= 7
+                && moving
+                && mean >= 160.0 && mean <= 500.0
+                && std <= 24.0
+                && spread <= 65.0
+                && cv <= 0.10;
+
+        if ((prob >= 0.965 && mean <= 120.0 && std <= 28.0 && spread <= 70.0 && burstRatio >= 0.6)
+                || (moving && regularTempo)) {
             buffer += 1.0;
             if (buffer > 2.5) {
                 if (flagAndAlert(String.format(Locale.ROOT, "p=%.3f mean=%.1f std=%.1f spread=%.1f burst=%.2f n=%d", prob, mean, std, spread, burstRatio, n))) {

@@ -24,8 +24,9 @@ public class PacketOrderB extends Check implements PreViaPacketReceiveListener {
     // I personally think 1.8 made much more sense. You swing and THEN you hit!
     private final boolean is1_9 = player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_9);
 
-    private boolean sentAnimationSinceLastAttack = player.getClientVersion().isNewerThan(ClientVersion.V_1_8);
-    private boolean sentAttack, sentAnimation, sentSlotSwitch;
+    private boolean sentAnimationSinceLastAttack = false;
+    private boolean sentAttack, sentAnimation, sentSlotSwitch, attackSeen;
+    private int nonAsyncPacketsSinceAttack;
 
     public PacketOrderB(final GrimPlayer player) {
         super(player);
@@ -37,6 +38,7 @@ public class PacketOrderB extends Check implements PreViaPacketReceiveListener {
                 || new WrapperPlayClientAnimation(event).getHand() == InteractionHand.MAIN_HAND)) {
             sentAnimationSinceLastAttack = sentAnimation = true;
             sentAttack = sentSlotSwitch = false;
+            nonAsyncPacketsSinceAttack = 0;
             return;
         }
 
@@ -68,19 +70,29 @@ public class PacketOrderB extends Check implements PreViaPacketReceiveListener {
 
         if (!isAsync(event.getPacketType())) {
             if (sentAttack && is1_9) {
-                flag(V.write(verbose()).bool(false));
+                nonAsyncPacketsSinceAttack++;
+                if (nonAsyncPacketsSinceAttack > 1) {
+                    sentAttack = false;
+                    sentAnimationSinceLastAttack = false;
+                    flag(V.write(verbose()).bool(false));
+                }
+            } else {
+                nonAsyncPacketsSinceAttack = 0;
             }
 
-            sentAttack = sentAnimation = sentSlotSwitch = false;
+            sentAnimation = sentSlotSwitch = false;
         }
     }
 
     private void onAttack(PacketReceiveEvent event) {
         if (player.gamemode == GameMode.SPECTATOR && player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_21_11)) return;
 
+        boolean missingAnimation = is1_9 ? (attackSeen && !sentAnimationSinceLastAttack) : !sentAnimation;
+        attackSeen = true;
         sentAttack = true;
+        nonAsyncPacketsSinceAttack = 0;
 
-        if (is1_9 ? !sentAnimationSinceLastAttack : !sentAnimation) {
+        if (missingAnimation) {
             sentAttack = false; // don't flag twice
             if (flag(V.write(verbose()).bool(true)) && shouldModifyPackets()) {
                 event.setCancelled(true);

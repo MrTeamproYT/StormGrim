@@ -311,8 +311,10 @@ public class UncertaintyHandler {
     }
 
     public double getVerticalOffset(VectorData data) {
-        // We don't know if the player was pressing jump or not
-        if (player.uncertaintyHandler.wasSteppingOnBouncyBlock && (player.wasTouchingWater || player.wasTouchingLava))
+        // In water and lava the jump key adds 0.04 even in the air. On the tick the player lands on a bouncy block both
+        // movements end on the block, but the bounce carries the difference into the next tick. That tick starts on the
+        // block (isSteppingOnBouncyBlock), however far above it the landing tick started.
+        if (influencedByBouncyBlock() && (player.wasTouchingWater || player.wasTouchingLava))
             return 0.06;
 
         // Not worth my time to fix this because checking flying generally sucks - if player was flying in last 2 ticks
@@ -341,20 +343,28 @@ public class UncertaintyHandler {
         return 0;
     }
 
+    private boolean strictBoatOffsets;
+
+    public boolean beginStrictBoatOffsets() {
+        boolean previous = strictBoatOffsets;
+        strictBoatOffsets = true;
+        return previous;
+    }
+
+    public void restoreStrictBoatOffsets(boolean previous) {
+        strictBoatOffsets = previous;
+    }
+
     public double reduceOffset(double offset) {
-        // Boats are too glitchy to check.
-        // Yes, they have caused an insane amount of uncertainty!
-        // Even 1 block offset reduction isn't enough... damn it mojang
+        boolean strictBoat = strictBoatOffsets;
         boolean isElytraFlight = player.isGliding && player.wasGliding;
         offsetReductionMask = 0;
 
         if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(3)) {
-            offset -= isElytraFlight ? 0.3 : 1.2;
+            offset -= strictBoat ? (isElytraFlight ? 0.2 : 0.35) : (isElytraFlight ? 0.3 : 1.2);
             offsetReductionMask |= 1;
         } else if (player.uncertaintyHandler.lastStationaryBoatCollision.hasOccurredSince(3)) {
-            // Stationary boats still need contact allowance (touching/running into boats),
-            // but not the full 1.2-block bypass used for moving/lerping hard entities.
-            offset -= isElytraFlight ? 0.25 : 0.6;
+            offset -= strictBoat ? (isElytraFlight ? 0.15 : 0.2) : (isElytraFlight ? 0.25 : 0.6);
             offsetReductionMask |= 1;
         }
 

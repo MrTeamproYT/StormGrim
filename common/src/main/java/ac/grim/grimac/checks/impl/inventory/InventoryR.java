@@ -23,7 +23,8 @@ public class InventoryR extends InventoryCheck {
     @Override
     public void onPacketReceive(final PacketReceiveEvent event) {
         super.onPacketReceive(event);
-        boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0;
+        long now = System.currentTimeMillis();
+        boolean open = inventoryCycleSuspicious(now) || (inventoryContextActive() && !inventoryClosePending());
         if (!open) {
             wasOpen = false;
             useStartedBeforeOpen = false;
@@ -31,7 +32,7 @@ public class InventoryR extends InventoryCheck {
             return;
         }
         if (!wasOpen) {
-            openTime = System.currentTimeMillis();
+            openTime = effectiveInventoryOpenTime(now);
             wasOpen = true;
             useStartedBeforeOpen = player.packetStateData.isSlowedByUsingItem();
         }

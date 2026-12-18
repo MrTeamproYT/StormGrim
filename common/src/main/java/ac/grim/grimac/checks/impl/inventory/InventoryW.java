@@ -26,7 +26,8 @@ public class InventoryW extends InventoryCheck {
         if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.compensatedEntities.self.isDead) return;
         if (player.packetStateData.lastPacketWasTeleport) return;
-        if (player.hasInventoryOpen || player.serverOpenedInventoryThisTick) {
+        if (player.hasInventoryOpen || player.serverOpenedInventoryThisTick
+                || player.inventory.openWindowID != 0 || player.inventory.serverOpenWindowID != 0) {
             buffer = Math.max(0, buffer - 0.25);
             return;
         }
@@ -38,7 +39,30 @@ public class InventoryW extends InventoryCheck {
         WrapperPlayClientClickWindow.WindowClickType type = click.getWindowClickType();
         if (type == WrapperPlayClientClickWindow.WindowClickType.UNKNOWN) return;
 
+
+
+
+
+        long now = System.currentTimeMillis();
+        boolean preClose = player.inventoryRecentBeforeClick || player.inventoryOpenBeforeClick;
+        boolean recentlyClosed = player.lastInventoryCloseAt > 0L
+                && now - player.lastInventoryCloseAt <= 400L;
+        boolean interactionWindow = player.inventoryInteractionUntil > 0L
+                && now <= player.inventoryInteractionUntil;
+        boolean recentClick = player.lastInventoryClickAt > 0L
+                && now - player.lastInventoryClickAt <= 250L;
+        boolean burstClick = lastClickMs > 0L && now - lastClickMs <= 40L;
+        lastClickMs = now;
+        if (preClose || recentlyClosed || interactionWindow || recentClick || burstClick
+                || closeTransaction != NONE || inventoryClosePending()) {
+            buffer = Math.max(0, buffer - 0.25);
+            return;
+        }
+
         buffer += 1.0;
+        if (buffer <= 1.5) {
+            return;
+        }
         if (flagAndAlert(String.format(Locale.ROOT, "type=%s slot=%d button=%d", type, click.getSlot(), click.getButton()))) {
             if (shouldModifyPackets()) {
                 event.setCancelled(true);

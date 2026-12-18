@@ -21,17 +21,15 @@ public class InventoryO extends InventoryCheck implements RotationListener {
     @Override
     public void process(final RotationUpdate rotationUpdate) {
         long now = System.currentTimeMillis();
-        boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0;
+        boolean open = inventoryGuiOpen();
         if (!open) {
             wasOpen = false;
-            score = Math.max(0, score - 0.5);
+            score = Math.max(0, score - (inventoryClosePending() ? 0.1 : 0.5));
             return;
         }
         if (!wasOpen) {
-            openTime = player.hasInventoryOpen ? player.lastInventoryOpen : now;
+            openTime = effectiveInventoryOpenTime(now);
             wasOpen = true;
-            score = 0;
-            windowStart = now;
         }
         if (player.serverOpenedInventoryThisTick) return;
         if (now - openTime < 300) return;

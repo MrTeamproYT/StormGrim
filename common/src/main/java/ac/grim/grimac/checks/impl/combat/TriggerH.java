@@ -123,7 +123,7 @@ public class TriggerH extends Check implements PacketReceiveListener {
 
         long now = System.currentTimeMillis();
         despawn();
-        nextSpawnMs = now + 150L;
+        nextSpawnMs = now + Math.max(150L, respawnMs);
         lastBaitHitMs = now;
 
         if (firstBaitHitMs == 0L || now - firstBaitHitMs > hitWindowMs) {
@@ -157,8 +157,7 @@ public class TriggerH extends Check implements PacketReceiveListener {
         if (now - player.joinTime < 5000L) return;
 
         if (bait != null) {
-            if (now - bait.spawnedAt > lifetimeMs || hasRealTargetOnRay()
-                    || hasNearbyEntity(bait.x, bait.y + 0.9D, bait.z) || now - lastSwingMs < 250L) {
+            if (now - bait.spawnedAt > lifetimeMs || now - lastSwingMs < 250L) {
                 despawn();
                 nextSpawnMs = now + respawnMs;
             }
@@ -178,30 +177,54 @@ public class TriggerH extends Check implements PacketReceiveListener {
     }
 
     private void spawnBait(long now) {
-        if (hasRealTargetOnRay()) return;
-
         Vector3dm look = ReachUtils.getLook(player, player.yaw, player.pitch);
         double eyeX = player.x;
         double eyeY = player.y + player.getEyeHeight();
         double eyeZ = player.z;
-        double bodyX = eyeX + look.getX() * distance;
-        double bodyY = eyeY + look.getY() * distance;
-        double bodyZ = eyeZ + look.getZ() * distance;
-        double feetY = bodyY - 1.62D;
+        boolean realTargetOnRay = hasRealTargetOnRay();
+        if (!realTargetOnRay) {
+            double bodyX = eyeX + look.getX() * distance;
+            double bodyY = eyeY + look.getY() * distance;
+            double bodyZ = eyeZ + look.getZ() * distance;
+            double feetY = bodyY - 1.62D;
+            if (trySpawnBait(bodyX, bodyY, feetY, bodyZ, now, 4.0D)) return;
+        }
 
-        if (!isAir(bodyX, bodyY, bodyZ) || !isAir(bodyX, feetY, bodyZ) || !isAir(bodyX, feetY + 1.7D, bodyZ)) return;
-        if (hasNearbyEntity(bodyX, feetY + 0.9D, bodyZ)) return;
+        double horizontal = Math.hypot(look.getX(), look.getZ());
+        double rightX;
+        double rightZ;
+        if (horizontal > 1.0E-4D) {
+            rightX = -look.getZ() / horizontal;
+            rightZ = look.getX() / horizontal;
+        } else {
+            rightX = 1.0D;
+            rightZ = 0.0D;
+        }
+        double along = Math.min(distance, 1.8D);
+        for (double side : new double[]{1.2D, -1.2D, 1.8D, -1.8D}) {
+            double bodyX = eyeX + look.getX() * along + rightX * side;
+            double bodyY = eyeY + look.getY() * along;
+            double bodyZ = eyeZ + look.getZ() * along + rightZ * side;
+            double feetY = bodyY - 1.62D;
+            if (trySpawnBait(bodyX, bodyY, feetY, bodyZ, now, 0.25D)) return;
+        }
+    }
+
+    private boolean trySpawnBait(double bodyX, double bodyY, double bodyZ, double feetY, long now, double nearbyDistanceSq) {
+        if (!isAir(bodyX, bodyY, bodyZ) || !isAir(bodyX, feetY, bodyZ) || !isAir(bodyX, feetY + 1.7D, bodyZ)) return false;
+        if (hasNearbyEntity(bodyX, feetY + 0.9D, bodyZ, nearbyDistanceSq)) return false;
 
         int entityId = BAIT_IDS.getAndUpdate(value -> value >= 2_140_000_000 ? 2_100_000_000 : value + 1);
         String name = "B" + Long.toUnsignedString(ThreadLocalRandom.current().nextLong() & 0xFFFFFFFFL, 36);
         if (name.length() > 16) name = name.substring(0, 16);
         Bait created = new Bait(entityId, UUID.randomUUID(), name, bodyX, feetY, bodyZ, now);
-        if (!sendSpawn(created)) return;
+        if (!sendSpawn(created)) return false;
         bait = created;
         if (debug) {
             ac.grim.grimac.utils.anticheat.LogUtil.info("[TriggerH] " + player.user.getName()
                     + " bait spawn id=" + entityId + " at " + String.format(Locale.ROOT, "%.2f %.2f %.2f", bodyX, feetY, bodyZ));
         }
+        return true;
     }
 
     private boolean sendSpawn(Bait created) {
@@ -295,6 +318,10 @@ public class TriggerH extends Check implements PacketReceiveListener {
     }
 
     private boolean hasNearbyEntity(double x, double y, double z) {
+        return hasNearbyEntity(x, y, z, 4.0D);
+    }
+
+    private boolean hasNearbyEntity(double x, double y, double z, double distanceSq) {
         for (PacketEntity entity : player.compensatedEntities.entityMap.values()) {
             if (entity == null || !entity.isLivingEntity || entity.isDead || !entity.canHit()) continue;
             UUID uuid = entity.getUuid();
@@ -304,7 +331,7 @@ public class TriggerH extends Check implements PacketReceiveListener {
             double dx = x - (box.minX + box.maxX) / 2.0D;
             double dy = y - (box.minY + box.maxY) / 2.0D;
             double dz = z - (box.minZ + box.maxZ) / 2.0D;
-            if (dx * dx + dy * dy + dz * dz < 4.0D) return true;
+            if (dx * dx + dy * dy + dz * dz < distanceSq) return true;
         }
         return false;
     }

@@ -8,7 +8,9 @@ import ac.grim.grimac.utils.team.EntityTeam;
 import ac.grim.grimac.utils.team.TeamHandler;
 import ac.grim.grimac.utils.anticheat.MessageUtil;
 import net.kyori.adventure.text.Component;
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -21,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -34,6 +37,7 @@ public final class MlManager {
     public static final MlManager INSTANCE = new MlManager();
 
     private static final long RELATION_GRID = 32L;
+    private static final int MAX_PENDING_SAMPLE_WRITES = 16_384;
 
     private final Map<UUID, PlayerState> states = new ConcurrentHashMap<>();
     private final Map<String, Relation> relations = new ConcurrentHashMap<>();
@@ -42,8 +46,12 @@ public final class MlManager {
     private final ArrayDeque<DropRecord> drops = new ArrayDeque<>();
     private final AtomicBoolean loaded = new AtomicBoolean();
     private final AtomicBoolean training = new AtomicBoolean();
+    private final AtomicBoolean menuReloading = new AtomicBoolean();
+    private final AtomicBoolean sampleFlushScheduled = new AtomicBoolean();
     private final Object loadLock = new Object();
     private final Object ioLock = new Object();
+    private final Object sampleQueueLock = new Object();
+    private final ArrayDeque<SampleWrite> pendingSampleWrites = new ArrayDeque<>();
 
     private volatile Path dataFolder;
     private volatile Path modelFile;
@@ -63,6 +71,12 @@ public final class MlManager {
     private volatile boolean alertEnabled = true;
     private volatile long alertIntervalMs = 2000L;
     private volatile double alertMinScore = 75.0;
+    private volatile long avgAlertIntervalMs = 4000L;
+    private volatile double avgAlertMinScore = 65.0;
+    private volatile long combatActiveMs = 15_000L;
+    private volatile long inactiveResetMs = 10_000L;
+    private volatile int alertBufferHits = 2;
+    private volatile long alertBufferDecayMs = 5000L;
     private volatile int sampleCount;
     private volatile long tickCounter;
     private volatile long lastRelationCleanup;
@@ -84,10 +98,19 @@ public final class MlManager {
                 datasetsFolder = dataFolder.resolve("datasets");
                 Files.createDirectories(datasetsFolder);
                 configFile = dataFolder.resolve("ml.yml");
+                MlModel previousModel = model;
                 menuConfig = MlMenuConfig.load(configFile);
                 loadSettings();
                 MlModel loadedModel = MlModelIO.load(modelFile);
-                model = loadedModel == null ? new MlModel() : loadedModel;
+                if (loadedModel != null) {
+                    model = loadedModel;
+                } else if (previousModel == null || !previousModel.valid()) {
+                    model = new MlModel();
+                } else {
+
+
+                    model = previousModel;
+                }
                 sampleCount = countLines(samplesFile);
             } catch (Exception ignored) {
                 dataFolder = GrimAPI.INSTANCE.getGrimPlugin().getDataFolder().toPath().resolve("ml");
@@ -95,7 +118,7 @@ public final class MlManager {
                 samplesFile = dataFolder.resolve("samples.tsv");
                 datasetsFolder = dataFolder.resolve("datasets");
                 configFile = dataFolder.resolve("ml.yml");
-                model = new MlModel();
+                if (model == null || !model.valid()) model = new MlModel();
             }
             loaded.set(true);
         }
@@ -114,8 +137,16 @@ public final class MlManager {
         menuConfigReloadCounter++;
         if (menuConfigReloadCounter >= 100) {
             menuConfigReloadCounter = 0;
-            menuConfig = MlMenuConfig.load(configFile);
-            loadSettings();
+            if (menuReloading.compareAndSet(false, true)) {
+                GrimAPI.INSTANCE.getScheduler().getAsyncScheduler().runNow(GrimAPI.INSTANCE.getGrimPlugin(), () -> {
+                    try {
+                        menuConfig = MlMenuConfig.load(configFile);
+                        loadSettings();
+                    } finally {
+                        menuReloading.set(false);
+                    }
+                });
+            }
         }
 
         List<GrimPlayer> players = new ArrayList<>();
@@ -125,6 +156,10 @@ public final class MlManager {
             PlayerState state = state(player);
             state.tracker.tick(player);
             state.sameTeamRatio *= 0.995;
+
+            if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) {
+                state.combatActiveUntil = Math.max(state.combatActiveUntil, now + combatActiveMs);
+            }
         }
 
         updateRelations(players, now);
@@ -140,18 +175,31 @@ public final class MlManager {
             double[] features = state.tracker.snapshot(player, violations.average, violations.max,
                     maxConfidence, state.sameTeamRatio);
             state.features = features;
-            double score = model.valid() ? model.predictScore(features) : 0.0;
-            if (!Double.isFinite(score)) score = 0.0;
-            state.score = clamp(score, 0.0, 100.0);
-            state.smoothedScore = clamp(state.scoreEwma.update(state.score), 0.0, 100.0);
-            state.window.add(now, state.score);
-            state.averageScore = state.window.average();
-            state.peakScore = Math.max(state.peakScore, state.score);
+            boolean combatActive = now <= state.combatActiveUntil;
+
+            if (combatActive) {
+
+                double score = model.valid() ? model.predictScore(features) : 0.0;
+                if (!Double.isFinite(score)) score = 0.0;
+                state.score = clamp(score, 0.0, 100.0);
+            } else {
+
+                if (state.lastCombatAt > 0L && now - state.lastCombatAt > inactiveResetMs) {
+                    state.window.clear();
+                    state.scoreEwma.reset();
+                    state.averageScore = 0.0;
+                    state.peakScore = 0.0;
+                    state.smoothedScore = 0.0;
+                    state.hitScore = 0.0;
+                    state.suspiciousStreak = 0;
+                }
+                state.score = 0.0;
+            }
+
             state.averageViolation = violations.average;
             state.maxViolation = violations.max;
             state.topTeammates = mates;
             state.allTeammates = allMates;
-            maybeAlert(player, state);
             state.updatedAt = now;
             state.attacks = (int) Math.min(Integer.MAX_VALUE, state.tracker.totalAttacks());
             state.flags = state.tracker.totalFlags();
@@ -185,7 +233,33 @@ public final class MlManager {
         if (player == null) return;
         init();
         boolean hit = player.compensatedEntities != null && player.compensatedEntities.getEntity(entityId) != null;
-        state(player).tracker.onAttack(hit);
+        PlayerState state = state(player);
+        state.tracker.onAttack(hit);
+        if (!enabled || !model.valid()) return;
+
+        long now = System.currentTimeMillis();
+        state.combatActiveUntil = now + combatActiveMs;
+        state.lastCombatAt = now;
+
+
+        double[] features = state.features;
+        if (features == null || features.length != MlFeatures.SIZE) {
+            Violations violations = violations(player);
+            List<Teammate> mates = computeTeammates(player.getUniqueId(), 0);
+            double maxConfidence = mates.isEmpty() ? 0.0 : mates.get(0).confidence();
+            features = state.tracker.snapshot(player, violations.average, violations.max,
+                    maxConfidence, state.sameTeamRatio);
+            state.features = features;
+        }
+        double score = model.predictScore(features);
+        if (!Double.isFinite(score)) score = 0.0;
+        state.hitScore = clamp(score, 0.0, 100.0);
+        state.score = state.hitScore;
+        state.smoothedScore = clamp(state.scoreEwma.update(state.hitScore), 0.0, 100.0);
+        state.window.add(now, state.hitScore);
+        state.averageScore = state.window.average();
+        state.peakScore = Math.max(state.peakScore, state.hitScore);
+        maybeAlert(player, state);
     }
 
     public void onWindowOpen(GrimPlayer player, boolean container) {
@@ -270,6 +344,7 @@ public final class MlManager {
 
     public void onQuit(UUID uuid) {
         if (uuid == null) return;
+        states.remove(uuid);
         Recording recording = recordings.remove(uuid);
         if (recording != null) {
             recording.active = false;
@@ -351,14 +426,19 @@ public final class MlManager {
                     model = trained;
                     for (PlayerState state : states.values()) {
                         state.window.clear();
+                        state.scoreEwma.reset();
                         state.score = 0.0;
+                        state.hitScore = 0.0;
+                        state.smoothedScore = 0.0;
                         state.averageScore = 0.0;
                         state.peakScore = 0.0;
+                        state.suspiciousStreak = 0;
                     }
                 }
                 result = new TrainingResult(true, "Trained " + trained.architecture() + " on " + samples.size()
                         + " samples: accuracy " + percent(trained.accuracy) + ", AUC " + percent(trained.auc)
-                        + ", F1 " + percent(trained.f1) + ".");
+                        + ", F1 " + percent(trained.f1) + "."
+                        + (trained.groupSplit ? "" : " Metrics unreliable: not enough distinct players per class for a player-group split."));
             } catch (Throwable throwable) {
                 String message = throwable.getMessage();
                 if (message == null || message.isBlank()) message = throwable.getClass().getSimpleName();
@@ -599,25 +679,62 @@ public final class MlManager {
 
     private void maybeAlert(GrimPlayer player, PlayerState state) {
         if (!alertEnabled || !model.valid()) return;
-        double score = Math.max(state.smoothedScore, state.averageScore);
-        if (score < alertMinScore) return;
         long now = System.currentTimeMillis();
-        if (now - state.lastMlAlertAt < alertIntervalMs) return;
-        state.lastMlAlertAt = now;
-        String text = "%prefix% &7ML &f" + player.getName() + " &7score=&f" + String.format(Locale.ROOT, "%.1f", state.smoothedScore)
-                + "% &7avg=&f" + String.format(Locale.ROOT, "%.1f", state.averageScore) + "% &7peak=&f" + String.format(Locale.ROOT, "%.1f", state.peakScore) + "%";
+        if (now > state.combatActiveUntil) return;
+
+
+        if (state.lastSuspiciousAt > 0L && now - state.lastSuspiciousAt > alertBufferDecayMs) {
+            state.suspiciousStreak = 0;
+            state.lastSuspiciousAt = 0L;
+        }
+        if (state.hitScore >= alertMinScore) {
+            state.suspiciousStreak = Math.min(1000, state.suspiciousStreak + 1);
+            state.lastSuspiciousAt = now;
+        } else {
+            state.suspiciousStreak = Math.max(0, state.suspiciousStreak - 1);
+            if (state.suspiciousStreak == 0) state.lastSuspiciousAt = 0L;
+        }
+
+        boolean strongSingle = state.hitScore >= Math.min(99.0, alertMinScore + 15.0);
+        boolean buffered = state.suspiciousStreak >= Math.max(1, alertBufferHits);
+        if ((strongSingle || buffered) && state.hitScore >= alertMinScore && now - state.lastMlAlertAt >= alertIntervalMs) {
+            state.lastMlAlertAt = now;
+            sendMlAlert(player, "&7ML &f" + player.getName()
+                    + " &7prob=&f" + formatPct(state.hitScore)
+                    + "% &7buf=&f" + state.suspiciousStreak + "/" + Math.max(1, alertBufferHits)
+                    + " &7avg=&f" + formatPct(state.averageScore)
+                    + "% &7peak=&f" + formatPct(state.peakScore)
+                    + "% &7model=&f" + (model.valid() ? "on" : "off"));
+        }
+
+
+        if (state.averageScore >= avgAlertMinScore && now - state.lastMlAvgAlertAt >= avgAlertIntervalMs) {
+            state.lastMlAvgAlertAt = now;
+            sendMlAlert(player, "&7AVG &f" + player.getName()
+                    + " &7avg=&f" + formatPct(state.averageScore)
+                    + "% &7score=&f" + formatPct(state.hitScore)
+                    + "% &7peak=&f" + formatPct(state.peakScore) + "%");
+        }
+    }
+
+    private void sendMlAlert(GrimPlayer player, String body) {
+        String text = "%prefix% " + body;
         try {
             Component msg = MessageUtil.miniMessage(MessageUtil.replacePlaceholders(player, text));
             GrimAPI.INSTANCE.getAlertManager().sendAlert(msg, null, player.user.getName());
         } catch (Exception ignored) {
         }
     }
+
+    private static String formatPct(double value) {
+        return String.format(Locale.ROOT, "%.1f", value);
+    }
     private void loadSettings() {
         try {
             if (configFile == null || !Files.isRegularFile(configFile)) return;
             Object parsed;
             try (BufferedReader reader = Files.newBufferedReader(configFile, StandardCharsets.UTF_8)) {
-                parsed = new Yaml().load(reader);
+                parsed = new Yaml(new SafeConstructor(new LoaderOptions())).load(reader);
             }
             if (!(parsed instanceof Map<?, ?> root)) return;
             if (!(root.get("settings") instanceof Map<?, ?> settings)) return;
@@ -629,8 +746,20 @@ public final class MlManager {
             relationDistance = clamp(decimal(settings.get("relation-distance"), relationDistance), 4.0, 96.0);
             relationDecayMs = clamp(longValue(settings.get("relation-decay-minutes"), relationDecayMs / 60_000L), 5L, 1440L) * 60_000L;
             alertEnabled = bool(settings.get("alert-enabled"), alertEnabled);
-            alertIntervalMs = clamp(longValue(settings.get("alert-interval-ms"), alertIntervalMs), 250L, 60_000L);
-            alertMinScore = clamp(decimal(settings.get("alert-min-score"), alertMinScore), 1.0, 100.0);
+
+            alertIntervalMs = clamp(longValue(settings.get("alert-score-interval-ms"),
+                    longValue(settings.get("alert-interval-ms"), alertIntervalMs)), 250L, 120_000L);
+            alertMinScore = clamp(decimal(settings.get("alert-score-min"),
+                    decimal(settings.get("alert-min-score"), alertMinScore)), 1.0, 100.0);
+
+            avgAlertIntervalMs = clamp(longValue(settings.get("alert-avg-interval-ms"), avgAlertIntervalMs), 250L, 120_000L);
+            avgAlertMinScore = clamp(decimal(settings.get("alert-avg-min"), avgAlertMinScore), 1.0, 100.0);
+            if (avgAlertMinScore > alertMinScore) avgAlertMinScore = alertMinScore;
+
+            combatActiveMs = clamp(longValue(settings.get("combat-active-ms"), combatActiveMs), 1_000L, 120_000L);
+            inactiveResetMs = clamp(longValue(settings.get("inactive-reset-ms"), inactiveResetMs), 1_000L, 300_000L);
+            alertBufferHits = clamp(integer(settings.get("alert-buffer-hits"), alertBufferHits), 1, 10);
+            alertBufferDecayMs = clamp(longValue(settings.get("alert-buffer-decay-ms"), alertBufferDecayMs), 500L, 60_000L);
         } catch (Exception ignored) {
         }
     }
@@ -638,7 +767,6 @@ public final class MlManager {
     private void appendSample(GrimPlayer player, PlayerState state, Recording recording) {
         double[] features = state.features;
         if (features == null || features.length != MlFeatures.SIZE) return;
-        if (sampleCount >= maxSamples) return;
         long now = System.currentTimeMillis();
         MlSample sample = new MlSample(now, player.getUniqueId().toString(), player.getName(), recording.label, features);
         StringBuilder builder = new StringBuilder(256);
@@ -651,16 +779,58 @@ public final class MlManager {
             builder.append(sample.features()[i]);
         }
         builder.append('\n');
-        synchronized (ioLock) {
-            try {
-                Path target = recording.file != null ? recording.file : samplesFile;
-                Path parent = target.getParent();
-                if (parent != null) Files.createDirectories(parent);
-                Files.writeString(target, builder.toString(), StandardCharsets.UTF_8,
-                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-                sampleCount++;
-                recording.count++;
-            } catch (IOException ignored) {
+        Path target = recording.file != null ? recording.file : samplesFile;
+        if (target == null) return;
+        synchronized (sampleQueueLock) {
+            if (sampleCount >= maxSamples || pendingSampleWrites.size() >= MAX_PENDING_SAMPLE_WRITES) return;
+            pendingSampleWrites.addLast(new SampleWrite(target, builder.toString()));
+            sampleCount++;
+            recording.count++;
+        }
+        scheduleSampleFlush();
+    }
+
+    private void scheduleSampleFlush() {
+        if (!sampleFlushScheduled.compareAndSet(false, true)) return;
+        try {
+            GrimAPI.INSTANCE.getScheduler().getAsyncScheduler().runNow(GrimAPI.INSTANCE.getGrimPlugin(), this::flushPendingSamples);
+        } catch (RuntimeException ignored) {
+            sampleFlushScheduled.set(false);
+        }
+    }
+
+    private void flushPendingSamples() {
+        try {
+            while (true) {
+                List<SampleWrite> batch;
+                synchronized (sampleQueueLock) {
+                    if (pendingSampleWrites.isEmpty()) {
+                        sampleFlushScheduled.set(false);
+                        return;
+                    }
+                    batch = new ArrayList<>(pendingSampleWrites);
+                    pendingSampleWrites.clear();
+                }
+                Map<Path, StringBuilder> grouped = new LinkedHashMap<>();
+                for (SampleWrite write : batch) {
+                    grouped.computeIfAbsent(write.target, ignored -> new StringBuilder()).append(write.line);
+                }
+                synchronized (ioLock) {
+                    for (Map.Entry<Path, StringBuilder> entry : grouped.entrySet()) {
+                        try {
+                            Path parent = entry.getKey().getParent();
+                            if (parent != null) Files.createDirectories(parent);
+                            Files.writeString(entry.getKey(), entry.getValue().toString(), StandardCharsets.UTF_8,
+                                    StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+                        } catch (IOException ignored) {
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            sampleFlushScheduled.set(false);
+            synchronized (sampleQueueLock) {
+                if (!pendingSampleWrites.isEmpty()) scheduleSampleFlush();
             }
         }
     }
@@ -859,6 +1029,9 @@ public final class MlManager {
     public record TrainingResult(boolean success, String message) {
     }
 
+    private record SampleWrite(Path target, String line) {
+    }
+
     private record Violations(double average, double max) {
     }
 
@@ -942,6 +1115,7 @@ public final class MlManager {
         private final AverageWindow window;
         private volatile double[] features;
         private volatile double score;
+        private volatile double hitScore;
         private volatile double averageScore;
         private volatile double peakScore;
         private volatile double averageViolation;
@@ -958,6 +1132,11 @@ public final class MlManager {
         private volatile double smoothedScore;
         private final MlEwma scoreEwma = new MlEwma(0.25);
         private volatile long lastMlAlertAt;
+        private volatile long lastMlAvgAlertAt;
+        private volatile long combatActiveUntil;
+        private volatile long lastCombatAt;
+        private volatile int suspiciousStreak;
+        private volatile long lastSuspiciousAt;
 
         private PlayerState(MlTracker tracker, int seconds) {
             this.tracker = tracker;

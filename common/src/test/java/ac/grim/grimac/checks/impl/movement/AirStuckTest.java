@@ -62,6 +62,8 @@ class AirStuckTest {
         GrimPlayerFixture.set(check, "enabled", true);
         GrimPlayerFixture.set(check, "maxMs", 2000);
         GrimPlayerFixture.set(check, "flagCooldownMs", 3000);
+        GrimPlayerFixture.set(check, "yStallMs", 2000);
+        GrimPlayerFixture.set(check, "flyingIntervals", new long[20]);
         GrimPlayerFixture.set(check, "lastPositionTime", System.currentTimeMillis() - 4000);
         when(player.compensatedWorld.getChunk(0, 0)).thenReturn(new Column(0, 0, sections, new long[sections.length], 0));
         WrappedBlockState air = WrappedBlockState.getDefaultState(VERSION, StateTypes.AIR);
@@ -192,7 +194,7 @@ class AirStuckTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void respectsFlagGateAndValidatesBeforeServerTeleport(boolean flagged) {
+    void respectsFlagGateAndValidatesBeforeServerTeleport(boolean flagged) throws ReflectiveOperationException {
         block(8, 0, 8, "stone");
         doReturn(flagged).when(check).flagAndAlert(anyString());
         doReturn(true).when(check).shouldModifyPackets();
@@ -200,10 +202,11 @@ class AirStuckTest {
         when(event.getPacketType()).thenReturn(PacketType.Play.Client.PONG);
         check.onPacketReceive(event);
         verify(platform, never()).teleportAsync(any());
+        assertNull(pendingTeleport);
         if (!flagged) {
-            assertNull(pendingTeleport);
             return;
         }
+        runPendingCorrection();
         assertNotNull(pendingTeleport);
         pendingTeleport.run();
         ArgumentCaptor<Location> destination = ArgumentCaptor.forClass(Location.class);
@@ -225,7 +228,7 @@ class AirStuckTest {
         PacketReceiveEvent event = mock(PacketReceiveEvent.class);
         when(event.getPacketType()).thenReturn(PacketType.Play.Client.PONG);
         check.onPacketReceive(event);
-        assertNotNull(pendingTeleport);
+        assertNull(pendingTeleport);
         switch (change) {
             case "position" -> when(platform.getPosition()).thenReturn(new Vector3d(8.5, 20, 8.5));
             case "world" -> when(platform.getWorld()).thenReturn(mock(PlatformWorld.class));
@@ -250,9 +253,20 @@ class AirStuckTest {
             case "disabled" -> GrimPlayerFixture.set(check, "enabled", false);
             default -> throw new AssertionError(change);
         }
-        pendingTeleport.run();
+        runPendingCorrection();
+        if (pendingTeleport != null) {
+            pendingTeleport.run();
+        }
         verify(platform, never()).teleportAsync(any());
         verify(platform, never()).resetFallDistance();
+    }
+
+    private void runPendingCorrection() throws ReflectiveOperationException {
+        GrimPlayerFixture.set(check, "pendingCorrectionAt", System.currentTimeMillis() - 1L);
+        GrimPlayerFixture.set(check, "damageCancelUntil", 0L);
+        PacketReceiveEvent event = mock(PacketReceiveEvent.class);
+        when(event.getPacketType()).thenReturn(PacketType.Play.Client.PONG);
+        check.onPacketReceive(event);
     }
 
     @Test
@@ -336,6 +350,108 @@ class AirStuckTest {
         verify(reset, never()).run();
         verify(platform, never()).resetFallDistance();
         verify(platform, never()).teleportAsync(any());
+    }
+
+    @Test
+    void packetFreezeCancelsAttacksSilentlyWhileAirborne() throws ReflectiveOperationException {
+        player.onGround = false;
+        player.lastOnGround = false;
+        player.lastTransReceived = System.currentTimeMillis();
+        GrimPlayerFixture.set(check, "lastFlyingTime", System.currentTimeMillis() - 600L);
+        assertTrue(check.shouldCancelDamage());
+        assertFalse(check.shouldCountPacketCancel());
+        verify(check, never()).flagAndAlert(anyString());
+        player.onGround = true;
+        assertFalse(check.shouldCancelDamage());
+    }
+
+    @Test
+    void packetFreezeWithoutInboundProofDoesNotCancelAttacks() throws ReflectiveOperationException {
+        player.onGround = false;
+        player.lastOnGround = false;
+        player.lastTransReceived = 0L;
+        GrimPlayerFixture.set(check, "lastFlyingTime", System.currentTimeMillis() - 600L);
+        assertFalse(check.shouldCancelDamage());
+        assertFalse(check.onAttackWhilePacketFrozen());
+    }
+
+    @Test
+    void attackDuringPacketFreezeFlagsAndCancels() throws ReflectiveOperationException {
+        player.onGround = false;
+        player.lastOnGround = false;
+        player.lastTransReceived = System.currentTimeMillis();
+        when(player.getTransactionPing()).thenReturn(20);
+        when(player.isTickingReliablyFor(3)).thenReturn(true);
+        GrimPlayerFixture.set(check, "lastFlyingTime", System.currentTimeMillis() - 600L);
+        doReturn(true).when(check).flagAndAlert(anyString());
+        assertTrue(check.onAttackWhilePacketFrozen());
+        verify(check).flagAndAlert(contains("attack-freeze"));
+        assertTrue(check.shouldCancelDamage());
+        assertTrue(check.shouldCountPacketCancel());
+    }
+
+    @Test
+    void fastPacketFreezeUsesAdaptiveCadenceThreshold() throws ReflectiveOperationException {
+        player.onGround = false;
+        player.lastOnGround = false;
+        player.lastTransReceived = System.currentTimeMillis();
+        when(player.getTransactionPing()).thenReturn(20);
+        when(player.isTickingReliablyFor(3)).thenReturn(true);
+        for (int i = 0; i < 8; i++) {
+            check.recordFlyingInterval(50L, Long.MAX_VALUE);
+        }
+        long now = System.currentTimeMillis();
+        assertEquals(65L, check.packetFreezeThresholdMs(now));
+        GrimPlayerFixture.set(check, "lastFlyingTime", now - 30L);
+        assertFalse(check.shouldCancelDamage());
+        GrimPlayerFixture.set(check, "lastFlyingTime", now - 200L);
+        assertTrue(check.shouldCancelDamage());
+    }
+
+    @Test
+    void highPingFallsBackToShortFreezeThreshold() throws ReflectiveOperationException {
+        player.onGround = false;
+        player.lastOnGround = false;
+        player.lastTransReceived = System.currentTimeMillis();
+        when(player.getTransactionPing()).thenReturn(250);
+        when(player.isTickingReliablyFor(3)).thenReturn(true);
+        for (int i = 0; i < 8; i++) {
+            check.recordFlyingInterval(50L, Long.MAX_VALUE);
+        }
+        long now = System.currentTimeMillis();
+        assertEquals(500L, check.packetFreezeThresholdMs(now));
+        GrimPlayerFixture.set(check, "lastFlyingTime", now - 120L);
+        assertFalse(check.shouldCancelDamage());
+        GrimPlayerFixture.set(check, "lastFlyingTime", now - 550L);
+        assertTrue(check.shouldCancelDamage());
+    }
+
+    @Test
+    void attackDuringFastPacketFreezeFlags() throws ReflectiveOperationException {
+        player.onGround = false;
+        player.lastOnGround = false;
+        player.lastTransReceived = System.currentTimeMillis();
+        when(player.getTransactionPing()).thenReturn(20);
+        when(player.isTickingReliablyFor(3)).thenReturn(true);
+        for (int i = 0; i < 8; i++) {
+            check.recordFlyingInterval(50L, Long.MAX_VALUE);
+        }
+        doReturn(true).when(check).flagAndAlert(anyString());
+        GrimPlayerFixture.set(check, "lastFlyingTime", System.currentTimeMillis() - 70L);
+        assertTrue(check.onAttackWhilePacketFrozen());
+        verify(check).flagAndAlert(contains("attack-freeze"));
+    }
+
+    @Test
+    void recentFlyingPacketDoesNotCancelAttacks() throws ReflectiveOperationException {
+        player.onGround = false;
+        player.lastOnGround = false;
+        player.lastTransReceived = System.currentTimeMillis();
+        when(player.getTransactionPing()).thenReturn(20);
+        when(player.isTickingReliablyFor(3)).thenReturn(true);
+        GrimPlayerFixture.set(check, "lastFlyingTime", System.currentTimeMillis());
+        assertFalse(check.shouldCancelDamage());
+        assertFalse(check.shouldCountPacketCancel());
     }
 
     @Test

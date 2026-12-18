@@ -24,8 +24,8 @@ public class MultiActionsE extends Check implements PreViaPacketReceiveListener 
         if (!dropping && player.packetStateData.isSlowedByUsingItem()
                 && (player.packetStateData.lastSlotSelected == player.packetStateData.getSlowedByUsingItemSlot() || player.packetStateData.itemInUseHand == InteractionHand.OFF_HAND)
                 && isAnimation(event.getPacketType())) {
-            // this is possible to false on 1.7
-            if (player.getClientVersion().isOlderThanOrEquals(ClientVersion.V_1_7_10)) {
+            // Vanilla <=1.8 (including ViaRewind) swings the arm while eating/blocking.
+            if (player.getClientVersion().isOlderThanOrEquals(ClientVersion.V_1_8)) {
                 return;
             }
 

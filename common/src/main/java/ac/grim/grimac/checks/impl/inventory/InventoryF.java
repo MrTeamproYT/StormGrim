@@ -10,6 +10,7 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
 
 @CheckData(name = "InventoryF", setback = 3, description = "Sent a click window packet without a open inventory", experimental = true)
 public class InventoryF extends InventoryCheck {
@@ -20,8 +21,8 @@ public class InventoryF extends InventoryCheck {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
-        // Exempt on 1.9+ server version due to the Via hack done in PacketPlayerWindow, the exemption can be deleted
-        // once we are ahead of ViaVersion
+
+
         boolean modern = PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_9)
                 || player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_9);
         if (modern && ViaVersionUtil.isAvailable) return;
@@ -29,9 +30,13 @@ public class InventoryF extends InventoryCheck {
         super.onPacketReceive(event);
 
         if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
-            if (!player.hasInventoryOpen && player.inventoryDesyncStatus == InventoryDesyncStatus.NOT_DESYNCED) {
+            WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
+            if (click.getWindowId() == 0 || isPlayerInventoryWindow(click.getWindowId())) {
+                return;
+            }
+            if (!player.inventoryContextActive() && player.inventoryDesyncStatus == InventoryDesyncStatus.NOT_DESYNCED) {
                 if (flagAndAlert()) {
-                    // Cancel the packet
+
                     if (shouldModifyPackets()) {
                         event.setCancelled(true);
                         player.onPacketCancel();

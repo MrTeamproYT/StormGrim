@@ -24,7 +24,6 @@ public class TriggerD extends Check implements PacketReceiveListener {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
-        if (!TriggerH.hasEvidence(player)) buffer = 0;
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
             ticksSinceAttack++;
             return;
@@ -70,8 +69,9 @@ public class TriggerD extends Check implements PacketReceiveListener {
         double cv = stddev / mean;
 
         if (cv < 0.03) {
+            boolean evidence = TriggerH.hasEvidence(player);
             buffer++;
-            if (buffer > 6 && TriggerH.hasEvidence(player)) {
+            if (buffer > (evidence ? 6 : 14)) {
                 flagAndAlert("cv=" + String.format(java.util.Locale.ROOT, "%.4f", cv) + " mean=" + (int) mean);
             }
         } else {

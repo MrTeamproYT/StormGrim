@@ -7,6 +7,7 @@ import ac.grim.grimac.player.GrimPlayer;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCloseWindow;
 
 @CheckData(name = "InventoryT", stableKey = "grim.inventory.moving_clicks", setback = 1, decay = 0.25, experimental = true, description = "Repeated inventory clicks correlated with live movement")
 public class InventoryT extends InventoryCheck {
@@ -76,8 +77,12 @@ public class InventoryT extends InventoryCheck {
 
         boolean constantSpeed = closeClickCount >= 5 && (max - min) <= 8L && min >= 25L;
         boolean flushBeforeClose = closeClickCount >= 4 && closeDelay <= 35L && (max - min) <= 15L && max <= 90L;
-        if (constantSpeed || flushBeforeClose) {
-            if (flagAndAlert((flushBeforeClose ? "flush-close " : "const-speed ") + "clicks=" + n + " spread=" + (max - min) + "ms min=" + min + "ms close=" + closeDelay + "ms")) {
+
+
+        boolean slowConstantSpeed = closeClickCount >= 6 && (max - min) <= 12L
+                && min >= 120L && max <= 500L && closeDelay <= 600L;
+        if (constantSpeed || flushBeforeClose || slowConstantSpeed) {
+            if (flagAndAlert((flushBeforeClose ? "flush-close " : slowConstantSpeed ? "slow-const-speed " : "const-speed ") + "clicks=" + n + " spread=" + (max - min) + "ms min=" + min + "ms close=" + closeDelay + "ms")) {
                 if (shouldModifyPackets()) {
                     player.inventory.needResend = true;
                 }
@@ -91,6 +96,8 @@ public class InventoryT extends InventoryCheck {
         super.onPacketReceive(event);
         if (!enabled) return;
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
+            WrapperPlayClientCloseWindow close = new WrapperPlayClientCloseWindow(event);
+            if (!isRealClose(close.getWindowId())) return;
             if (closeClickCount > 0 && System.currentTimeMillis() - player.joinTime >= 5000) {
                 checkConstantSpeedClose(System.currentTimeMillis());
             }
@@ -109,8 +116,10 @@ public class InventoryT extends InventoryCheck {
         if (isPushUncertain()) return;
 
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
-        boolean container = player.inventory.openWindowID != 0 && click.getWindowId() == player.inventory.openWindowID;
-        boolean selfInv = click.getWindowId() == 0 && (player.hasInventoryOpen || player.isInventoryInteractionRecent(150)) && player.inventory.openWindowID == 0;
+        if (!isKnownWindow(click.getWindowId())) return;
+        boolean container = isContainerWindow(click.getWindowId());
+        boolean selfInv = isPlayerInventoryWindow(click.getWindowId())
+                && (player.hasInventoryOpen || player.isInventoryInteractionRecent());
         if (!container && !selfInv) {
             return;
         }
@@ -133,18 +142,31 @@ public class InventoryT extends InventoryCheck {
         int burst = recentClickCount(now, 350L);
 
         if (now - lastClickMs > 500L) {
-            score = 0;
+            if (container && now - lastClickMs <= 2000L) {
+                score = Math.max(0, score - 0.25);
+            } else {
+                score = 0;
+            }
         }
         lastClickMs = now;
         score += moving ? (container ? 1.0 : 0.5) : (container ? 0.5 : 0.2);
 
-        int need = container ? Math.max(1, containerRepeat) : Math.max(1, selfRepeat);
-        boolean fastBurst = burst >= (container ? 4 : 9);
+
+
+        score += nearMove && !moving ? (container ? 0.2 : 0.2) : 0.0;
+
+        int need = container ? Math.max(2, containerRepeat) : Math.max(1, selfRepeat);
+        boolean fastBurst = burst >= (container ? 6 : 9);
         boolean enoughScore = score >= need;
-        boolean selfInvNearMove = !container && !moving;
-        boolean selfInvMoving = !container && moving && (fastBurst || (burst >= 8 && score >= (need + 2)));
+
+
+
+
+        boolean sustainedSelf = !container && score >= (need + 2.0) && recentClickCount(now, 450L) >= 2;
+        boolean selfInvNearMove = !container && !moving && nearMove && sustainedSelf;
+        boolean selfInvMoving = !container && moving && (fastBurst || sustainedSelf);
         boolean containerFlag = container && (enoughScore || fastBurst);
-        if ((containerFlag || selfInvMoving) && flagAndAlert((fastBurst ? "burst clicks=" + burst + " " : "") + (moving ? "moving" : "near-move") + " score=" + String.format(java.util.Locale.ROOT, "%.1f", score) + " container=" + container + " ms=" + sinceMove)) {
+        if ((containerFlag || selfInvMoving || selfInvNearMove) && flagAndAlert((fastBurst ? "burst clicks=" + burst + " " : "") + (moving ? "moving" : "near-move") + " score=" + String.format(java.util.Locale.ROOT, "%.1f", score) + " container=" + container + " ms=" + sinceMove)) {
             score = 0;
             if (shouldModifyPackets()) {
                 event.setCancelled(true);

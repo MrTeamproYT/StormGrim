@@ -1,6 +1,8 @@
 package ac.grim.grimac.ml;
 
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -27,7 +29,7 @@ public final class MlMenuConfig {
             }
             Object parsed;
             try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-                parsed = new Yaml().load(reader);
+                parsed = new Yaml(new SafeConstructor(new LoaderOptions())).load(reader);
             }
             if (!(parsed instanceof Map<?, ?> root)) return config;
             Object menuValue = root.get("menu");
@@ -94,6 +96,13 @@ public final class MlMenuConfig {
                 "  min-train-samples: 80",
                 "  relation-distance: 28.0",
                 "  relation-decay-minutes: 45",
+                "  alert-enabled: true",
+                "  alert-score-min: 75.0",
+                "  alert-score-interval-ms: 2000",
+                "  alert-avg-min: 65.0",
+                "  alert-avg-interval-ms: 4000",
+                "  combat-active-ms: 15000",
+                "  inactive-reset-ms: 10000",
                 "menu:",
                 "  title: \"&8StormGrim &7| &fML Players\"",
                 "  profile-title: \"&8StormGrim &7| &f%player%\"",

@@ -49,6 +49,12 @@ spectators:
 # Сколько времени должно быть у игроков, пока мы не выкинем их за тайм-аут? По умолчанию = 60 секунд
 max-transaction-time: 60
 
+# Выбрасывать предмет из руки игрока в направлении взгляда при флаге. Сам флаг при этом срабатывает как обычно.
+flag-drop:
+    enabled: false
+    velocity: 0.35
+    cooldown-ms: 1000
+
 # Enable this to stop Grim cancelling pongs received from players.
 # This may improve compatibility with other anticheats. It may cause issues with packet limiters.
 # Do not enable this if you are not sure what you are doing.
@@ -300,6 +306,7 @@ enabled-experimental-checks:
 #  - "InventoryF"
 #  - "InventoryG"
 #  - "InventoryT"
+#  - "InventoryAC"
 #  - "InventoryU"
 #  - "InventoryV"
 #  - "InventoryW"

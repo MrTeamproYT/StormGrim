@@ -51,6 +51,12 @@ attack-block:
     enabled: true
     ms: 1500
 
+# Drop the item held in the player's hand in their look direction when they flag. The flag still fires normally.
+flag-drop:
+    enabled: false
+    velocity: 0.35
+    cooldown-ms: 1000
+
 # How long should players have until we kick them for timing out? Default = 60 seconds
 max-transaction-time: 60
 
@@ -380,6 +386,7 @@ enabled-experimental-checks:
 #  - "InventoryF"
 #  - "InventoryG"
 #  - "InventoryT"
+#  - "InventoryAC"
 #  - "InventoryU"
 #  - "InventoryV"
 #  - "InventoryW"

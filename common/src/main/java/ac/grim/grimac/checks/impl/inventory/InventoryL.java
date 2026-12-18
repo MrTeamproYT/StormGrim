@@ -23,7 +23,8 @@ public class InventoryL extends InventoryCheck {
     public void onPacketReceive(final PacketReceiveEvent event) {
         super.onPacketReceive(event);
 
-        boolean open = player.hasInventoryOpen || player.isInventoryInteractionRecent(150);
+        long now = System.currentTimeMillis();
+        boolean open = inventoryCycleSuspicious(now) || (inventoryContextActive() && !inventoryClosePending());
         if (!open) {
             wasInventoryOpen = false;
             buffer = Math.max(0, buffer - 0.25);
@@ -31,12 +32,16 @@ public class InventoryL extends InventoryCheck {
         }
 
         if (!wasInventoryOpen) {
-            inventoryOpenTime = player.hasInventoryOpen ? player.lastInventoryOpen : (player.lastInventoryClickAt > 0 ? player.lastInventoryClickAt : System.currentTimeMillis());
+            long openAt = Math.max(player.lastInventoryOpen, player.inventorySession.lastOpenAt());
+            inventoryOpenTime = openAt > 0L ? openAt : now;
             wasInventoryOpen = true;
         }
 
         if (event.isCancelled()) return;
-        if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
+        if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) {
+            buffer = Math.max(0, buffer - 0.05);
+            return;
+        }
         if (closeTransaction != NONE) return;
         if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
@@ -48,12 +53,14 @@ public class InventoryL extends InventoryCheck {
         if (player.packetStateData.isSlowedByUsingItem()) return;
         if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10)) return;
         if (player.uncertaintyHandler.influencedByBouncyBlock()) return;
+        if (player.uncertaintyHandler.isSteppingOnSlime || player.uncertaintyHandler.wasSteppingOnSlime
+                || player.uncertaintyHandler.isSteppingOnHoney || player.uncertaintyHandler.isSteppingOnIce) return;
         if (isPushUncertain()) return;
-        if (System.currentTimeMillis() - player.lastBlockPlaceUseItem < 150L) return;
+        if (now - player.lastBlockPlaceUseItem < 150L
+                && !player.recentInventoryClick(150L)) return;
 
-        long now = System.currentTimeMillis();
         if (now - inventoryOpenTime < 300) {
-            buffer = Math.max(0, buffer - 0.35);
+            buffer = decayOnExempt(buffer, 0.35D);
             reward();
             return;
         }
@@ -65,7 +72,7 @@ public class InventoryL extends InventoryCheck {
             lastJumpTime = System.currentTimeMillis();
         }
         if (airborne && System.currentTimeMillis() - lastJumpTime < 500) {
-            buffer = Math.max(0, buffer - 0.25);
+            buffer = decayOnExempt(buffer, 0.25D);
             reward();
             return;
         }
@@ -75,7 +82,7 @@ public class InventoryL extends InventoryCheck {
         double dx = player.x - player.lastX;
         double dz = player.z - player.lastZ;
         double horizontal = Math.hypot(dx, dz);
-        double threshold = airborne ? 0.28 : 0.2;
+        double threshold = airborne ? 0.12 : 0.05;
         if (horizontal <= threshold) {
             buffer = Math.max(0, buffer - 0.35);
             reward();

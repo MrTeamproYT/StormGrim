@@ -41,7 +41,6 @@ public class TriggerC extends Check implements PacketReceiveListener {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
-        if (!TriggerH.hasEvidence(player)) buffer = 0;
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
             ticksSinceAttack++;
             return;
@@ -93,7 +92,8 @@ public class TriggerC extends Check implements PacketReceiveListener {
             long avgJitter = jitter / (count - 1);
 
             if (spread >= minSpread && spread <= maxSpread && avgJitter <= maxJitter) {
-                if (++buffer > 7 && TriggerH.hasEvidence(player)) {
+                boolean evidence = TriggerH.hasEvidence(player);
+                if (++buffer > (evidence ? 7 : 16)) {
                     flagAndAlert("spread=" + spread + "ms jitter=" + avgJitter + "ms");
                 }
             } else {

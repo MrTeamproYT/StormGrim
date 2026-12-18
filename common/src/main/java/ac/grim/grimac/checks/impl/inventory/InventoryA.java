@@ -25,7 +25,7 @@ public class InventoryA extends InventoryCheck {
             if (player.serverOpenedInventoryThisTick) return;
             if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
 
-            if (player.hasInventoryOpen) {
+            if (inventoryContextActive()) {
                 if (flagAndAlert("action=" + action)) {
                     if (shouldModifyPackets()) {
                         event.setCancelled(true);

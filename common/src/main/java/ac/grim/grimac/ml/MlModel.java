@@ -27,22 +27,61 @@ public final class MlModel {
     public double auc;
     public double logLoss;
     public double threshold = 0.5;
+    public boolean groupSplit = true;
     public List<String> featureNames = new ArrayList<>();
 
     public boolean valid() {
-        if (inputSize <= 0 || layerSizes.length < 2 || weights.length != layerSizes.length - 1 || biases.length != weights.length) {
+        if (inputSize <= 0 || inputSize > 4096) {
+            return false;
+        }
+        if (layerSizes.length < 2 || layerSizes.length > 16) {
+            return false;
+        }
+        if (weights.length != layerSizes.length - 1 || biases.length != weights.length) {
+            return false;
+        }
+        if (!Double.isFinite(threshold) || threshold <= 0.0 || threshold >= 1.0) {
             return false;
         }
         if (mean.length != inputSize || std.length != inputSize || layerSizes[0] != inputSize || layerSizes[layerSizes.length - 1] != 1) {
             return false;
         }
+        for (int i = 0; i < inputSize; i++) {
+            if (!Double.isFinite(mean[i]) || Math.abs(mean[i]) > 1.0E9) {
+                return false;
+            }
+            if (!Double.isFinite(std[i]) || std[i] < 0.0 || std[i] > 1.0E9) {
+                return false;
+            }
+        }
+        long parameters = 0L;
+        for (int layer = 0; layer < layerSizes.length; layer++) {
+            if (layerSizes[layer] <= 0 || layerSizes[layer] > 4096) {
+                return false;
+            }
+        }
         for (int layer = 0; layer < weights.length; layer++) {
+            if (weights[layer] == null || biases[layer] == null) {
+                return false;
+            }
             if (weights[layer].length != layerSizes[layer + 1] || biases[layer].length != layerSizes[layer + 1]) {
                 return false;
             }
             for (int out = 0; out < weights[layer].length; out++) {
+                if (!Double.isFinite(biases[layer][out]) || Math.abs(biases[layer][out]) > 1.0E9) {
+                    return false;
+                }
                 if (weights[layer][out] == null || weights[layer][out].length != layerSizes[layer]) {
                     return false;
+                }
+                parameters += layerSizes[layer] + 1L;
+                if (parameters > 2_000_000L) {
+                    return false;
+                }
+                for (double weight : weights[layer][out]) {
+                    if (!Double.isFinite(weight) || Math.abs(weight) > 1.0E9) {
+                        return false;
+                    }
                 }
             }
         }

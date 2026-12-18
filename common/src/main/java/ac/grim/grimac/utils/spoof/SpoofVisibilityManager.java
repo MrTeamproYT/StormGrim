@@ -21,7 +21,7 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEn
 import com.github.retrooper.packetevents.protocol.world.Location;
 import java.util.ArrayList;
 import java.util.List;
-// equipment optional
+
 
 import net.kyori.adventure.text.Component;
 import com.github.retrooper.packetevents.protocol.world.states.WrappedBlockState;
@@ -67,6 +67,24 @@ public final class SpoofVisibilityManager {
         if (!parsed.isEmpty()) fakePlayerNames = parsed.toArray(new String[0]);
         revealRadius = config.getDoubleElse("spoof.spoof-reveal-radius", 5.0);
         maxDistance = config.getDoubleElse("spoof.spoof-max-distance", 48.0);
+        restoreOnlineStates();
+    }
+
+    private static void restoreOnlineStates() {
+        try {
+            if (GrimAPI.INSTANCE == null || GrimAPI.INSTANCE.getPlayerDataManager() == null) return;
+            for (GrimPlayer viewer : GrimAPI.INSTANCE.getPlayerDataManager().getEntries()) {
+                if (viewer == null || viewer.user == null) continue;
+                UUID uuid = viewer.user.getUUID();
+                ViewerState state = STATES.remove(uuid);
+                if (state == null) continue;
+                try {
+                    state.restore(viewer);
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public static boolean enabled() {
@@ -82,6 +100,37 @@ public final class SpoofVisibilityManager {
     public static boolean fakeRandomNames() { return fakeRandomNames; }
     public static double revealRadius() { return revealRadius; }
     public static double maxDistance() { return maxDistance; }
+
+    public static boolean shouldHideContainer(GrimPlayer viewer, Vector3i pos) {
+        double dx = viewer.x - (pos.x + 0.5);
+        double dy = (viewer.y + viewer.getEyeHeight()) - (pos.y + 0.5);
+        double dz = viewer.z - (pos.z + 0.5);
+        double distSq = dx * dx + dy * dy + dz * dz;
+        double max = maxDistance();
+        if (distSq > max * max) return false;
+        double reveal = revealRadius();
+        if (distSq < reveal * reveal) return false;
+        return !isContainerVisibleStatic(viewer, pos);
+    }
+
+    private static boolean isContainerVisibleStatic(GrimPlayer viewer, Vector3i pos) {
+        if (!hasExposedSideStatic(viewer, pos)) return false;
+        return SpoofOcclusion.isPointVisible(viewer, new Vector3d(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5), pos)
+                || SpoofOcclusion.isPointVisible(viewer, new Vector3d(pos.x + 0.2, pos.y + 0.5, pos.z + 0.2), pos)
+                || SpoofOcclusion.isPointVisible(viewer, new Vector3d(pos.x + 0.8, pos.y + 0.5, pos.z + 0.8), pos)
+                || SpoofOcclusion.isPointVisible(viewer, new Vector3d(pos.x + 0.5, pos.y + 0.8, pos.z + 0.5), pos)
+                || SpoofOcclusion.isPointVisible(viewer, new Vector3d(pos.x + 0.5, pos.y + 0.2, pos.z + 0.5), pos);
+    }
+
+    private static boolean hasExposedSideStatic(GrimPlayer viewer, Vector3i pos) {
+        int[][] dirs = new int[][]{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+        for (int[] d : dirs) {
+            WrappedBlockState s = viewer.compensatedWorld.getBlock(pos.x + d[0], pos.y + d[1], pos.z + d[2]);
+            if (s == null) return true;
+            if (!SpoofOcclusion.isOccluding(s)) return true;
+        }
+        return false;
+    }
 
     public static ViewerState state(User user) {
         return STATES.computeIfAbsent(user.getUUID(), k -> new ViewerState());
@@ -275,11 +324,7 @@ public final class SpoofVisibilityManager {
                             if (state == null) continue;
                             String name = state.getType().getName().toString().toUpperCase(java.util.Locale.ROOT);
                             if (!isContainerType(name)) continue;
-                            double dx = viewer.x - (x + 0.5);
-                            double dy = (viewer.y + viewer.getEyeHeight()) - (y + 0.5);
-                            double dz = viewer.z - (z + 0.5);
-                            double distSq = dx * dx + dy * dy + dz * dz;
-                            if (distSq > maxDistance() * maxDistance()) continue;
+                            if (!shouldHideContainer(viewer, pos)) continue;
                             hiddenContainers.put(pos, state);
                             try {
                                 PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, new WrapperPlayServerBlockChange(pos, replacementBlockId(viewer, x, y, z)));
@@ -346,14 +391,15 @@ public final class SpoofVisibilityManager {
                 double dy = (viewer.y + viewer.getEyeHeight()) - (fake.y + 1.62);
                 double dz = viewer.z - fake.z;
                 double distSq = dx * dx + dy * dy + dz * dz;
-                if (distSq < 5.0 * 5.0 || isFakeVisible(viewer, fake) || now - fake.createdAt > 25000L) {
+                double reveal = revealRadius();
+                if (distSq < reveal * reveal || isFakeVisible(viewer, fake) || now - fake.createdAt > 25000L) {
                     despawnFake(nativePlayer, fake);
                     fakePlayers.remove(fake.entityId);
-                    nextFakeSpawn = Math.min(nextFakeSpawn, now + 3000L);
+                    nextFakeSpawn = Math.min(nextFakeSpawn, now + 2000L);
                 }
             }
             if (fakePlayers.size() >= 2 || now < nextFakeSpawn) return;
-            nextFakeSpawn = now + 15000L;
+            nextFakeSpawn = now + 8000L;
             trySpawnFake(viewer, nativePlayer);
         }
 
@@ -430,7 +476,7 @@ public final class SpoofVisibilityManager {
                                             com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_DISPLAY_NAME),
                                     info));
                 } else {
-                    WrapperPlayServerPlayerInfo.PlayerData data = new WrapperPlayServerPlayerInfo.PlayerData(Component.text(fake.name), profile, GameMode.CREATIVE, 0);
+                    WrapperPlayServerPlayerInfo.PlayerData data = new WrapperPlayServerPlayerInfo.PlayerData(Component.text(fake.name), profile, GameMode.SURVIVAL, 0);
                     WrapperPlayServerPlayerInfo add = new WrapperPlayServerPlayerInfo(WrapperPlayServerPlayerInfo.Action.ADD_PLAYER, data);
                     PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, add);
                 }
@@ -442,7 +488,7 @@ public final class SpoofVisibilityManager {
                     PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, spawn);
                 }
                 List<EntityData<?>> meta = new ArrayList<>();
-                meta.add(new EntityData(0, EntityDataTypes.BYTE, (byte) 0x02));
+                meta.add(new EntityData(0, EntityDataTypes.BYTE, (byte) 0x00));
                 PacketEvents.getAPI().getPlayerManager().sendPacketSilently(nativePlayer, new WrapperPlayServerEntityMetadata(fake.entityId, meta));
                 if (fakeCopyEquipment() && viewer.inventory != null) {
                     try {

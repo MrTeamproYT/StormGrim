@@ -17,8 +17,8 @@ public class InventoryB extends InventoryCheck implements BlockBreakListener {
     public void onBlockBreak(BlockBreak blockBreak) {
         if (blockBreak.action != DiggingAction.START_DIGGING) return;
 
-        // Is not possible to start digging a block while the inventory is open.
-        if (player.hasInventoryOpen) {
+
+        if (inventoryGuiOpen()) {
             if (flagAndAlert()) {
                 blockBreak.cancel();
                 if (shouldModifyPackets()) {

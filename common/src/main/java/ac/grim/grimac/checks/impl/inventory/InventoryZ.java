@@ -32,14 +32,14 @@ public class InventoryZ extends InventoryCheck {
         }
 
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
-        if (!player.hasInventoryOpen) return;
+        if (!player.hasInventoryOpen && player.inventory.openWindowID == 0 && player.inventory.serverOpenWindowID == 0) return;
         if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
         if (System.currentTimeMillis() - player.joinTime < 5000L) return;
 
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
-        if (click.getWindowId() == 0 || click.getWindowId() != player.inventory.openWindowID) return;
+        if (!isContainerWindow(click.getWindowId())) return;
         if (click.getWindowClickType() == WrapperPlayClientClickWindow.WindowClickType.UNKNOWN) return;
         if (lastAttackAt <= 0) return;
 

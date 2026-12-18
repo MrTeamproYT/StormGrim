@@ -5,6 +5,7 @@ import ac.grim.grimac.checks.type.InventoryCheck;
 import ac.grim.grimac.player.GrimPlayer;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 
 @CheckData(name = "InventoryPatternA", setback = 1, decay = 0.25, experimental = true, description = "Queued inventory clicks released in a burst while moving")
@@ -24,7 +25,7 @@ public class InventoryPatternA extends InventoryCheck {
         super.onPacketReceive(event);
 
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
-            if (!player.hasInventoryOpen && !player.isInventoryInteractionRecent(150)) {
+            if (!player.inventoryContextActive()) {
                 burstClicks = 0;
                 movedSinceOpen = false;
                 moveTicksSinceOpen = 0;
@@ -35,7 +36,7 @@ public class InventoryPatternA extends InventoryCheck {
             double dx = player.x - player.lastX;
             double dz = player.z - player.lastZ;
             boolean knockback = player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null;
-            if (!knockback && !isPushUncertain() && Math.hypot(dx, dz) > 0.18 && !player.inVehicle() && !player.isFlying && !player.wasFlying && !player.isGliding && player.onGround && player.lastOnGround) {
+            if (!knockback && !isPushUncertain() && Math.hypot(dx, dz) > 0.05 && !player.inVehicle() && !player.isFlying && !player.wasFlying && !player.isGliding && player.onGround && player.lastOnGround) {
                 moveTicksSinceOpen++;
                 if (moveTicksSinceOpen >= 2) movedSinceOpen = true;
             } else {
@@ -49,12 +50,15 @@ public class InventoryPatternA extends InventoryCheck {
         }
 
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
-        if ((!player.hasInventoryOpen && !player.isInventoryInteractionRecent(150)) || player.inVehicle()) return;
+        if (!player.inventoryContextActive() || player.inVehicle()) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
         if (System.currentTimeMillis() - player.joinTime < 3000) return;
         if (player.isFlying || player.wasFlying || player.isGliding || player.wasGliding) return;
         if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident() || player.firstBreadKB != null || player.firstBreadExplosion != null) return;
         if (isPushUncertain()) return;
+
+        WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
+        if (!isKnownWindow(click.getWindowId())) return;
 
         long now = System.currentTimeMillis();
         if (now - lastClickTime > 120) {

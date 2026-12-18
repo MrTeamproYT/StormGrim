@@ -13,8 +13,8 @@ public class InventoryC extends InventoryCheck {
     }
 
     public void onBlockPlace(final BlockPlace place) {
-        // It is not possible to place a block while the inventory is open
-        if (player.hasInventoryOpen) {
+
+        if (inventoryContextActive()) {
             if (flagAndAlert()) {
                 if (shouldModifyPackets()) {
                     place.resync();

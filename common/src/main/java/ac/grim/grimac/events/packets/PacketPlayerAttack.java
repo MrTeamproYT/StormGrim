@@ -3,6 +3,7 @@ package ac.grim.grimac.events.packets;
 import ac.grim.grimac.GrimAPI;
 import ac.grim.grimac.checks.impl.combat.InvalidInteractTarget;
 import ac.grim.grimac.checks.impl.combat.TriggerH;
+import ac.grim.grimac.checks.impl.movement.AirStuck;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.data.packetentity.PacketEntity;
 import ac.grim.grimac.utils.data.packetentity.PacketEntityHorse;
@@ -80,6 +81,7 @@ public class PacketPlayerAttack extends PacketListenerAbstract {
             if (player == null) return;
 
             WrapperPlayClientSpectateEntity packet = new WrapperPlayClientSpectateEntity(event);
+            if (!packet.hasEntityId()) return;
             onAttack(event, player, packet.getEntityId());
         }
     }
@@ -94,6 +96,22 @@ public class PacketPlayerAttack extends PacketListenerAbstract {
             event.setCancelled(true);
             player.onPacketCancel();
             return;
+        }
+
+        AirStuck airStuck = player.checkManager.get(AirStuck.class);
+        if (airStuck != null) {
+            if (airStuck.onAttackWhilePacketFrozen()) {
+                event.setCancelled(true);
+                if (airStuck.shouldCountPacketCancel()) {
+                    player.onPacketCancel();
+                }
+                return;
+            }
+            if (airStuck.shouldCancelDamage()) {
+                event.setCancelled(true);
+                player.onPacketCancel();
+                return;
+            }
         }
 
         if (player.punishmentManager.attacksBlocked()) {
@@ -117,8 +135,7 @@ public class PacketPlayerAttack extends PacketListenerAbstract {
         ItemStack heldItem = player.inventory.getHeldItem();
         PacketEntity entity = player.compensatedEntities.getEntity(entityId);
 
-        if (entity != null && (!entity.isLivingEntity || entity.getType() == EntityTypes.PLAYER || entity.getType() == EntityTypes.PAINTING
-                || entity.getType() == EntityTypes.ENDER_DRAGON && player.getClientVersion().isOlderThan(ClientVersion.V_1_21_2))) {
+        if (shouldPredictAttackSlow(player, entity)) {
             int knockbackLevel = player.getClientVersion().isOlderThan(ClientVersion.V_1_21) && heldItem != null
                     ? heldItem.getEnchantmentLevel(EnchantmentTypes.KNOCKBACK)
                     : 0;
@@ -160,6 +177,17 @@ public class PacketPlayerAttack extends PacketListenerAbstract {
         if (player.gamemode != GameMode.SPECTATOR) {
             player.attackCooldown.reset();
         }
+    }
+
+    private static boolean shouldPredictAttackSlow(@NotNull GrimPlayer player, PacketEntity entity) {
+        if (entity == null) return false;
+
+        // Hanging entities (item frames, paintings, leash knots) handle the hit themselves
+        // and the client returns from the attack before it gets to the slowdown
+        if (EntityTypes.isTypeInstanceOf(entity.getType(), EntityTypes.ABSTRACT_HANGING)) return false;
+
+        return !entity.isLivingEntity || entity.getType() == EntityTypes.PLAYER
+                || entity.getType() == EntityTypes.ENDER_DRAGON && player.getClientVersion().isOlderThan(ClientVersion.V_1_21_2);
     }
 
     private static boolean isInvalidEntity(@NotNull PacketReceiveEvent event, @NotNull GrimPlayer player, int entityId) {

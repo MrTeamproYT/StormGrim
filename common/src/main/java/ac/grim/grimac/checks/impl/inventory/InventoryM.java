@@ -21,14 +21,16 @@ public class InventoryM extends InventoryCheck {
     @Override
     public void onPacketReceive(final PacketReceiveEvent event) {
         super.onPacketReceive(event);
-        boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0 || player.isInventoryInteractionRecent(150);
+        long now = System.currentTimeMillis();
+        boolean suspiciousCycle = inventoryCycleSuspicious(now);
+        boolean open = suspiciousCycle || (inventoryContextActive() && !inventoryClosePending());
         if (!open) {
             wasOpen = false;
             reward();
             return;
         }
         if (!wasOpen) {
-            openTime = System.currentTimeMillis();
+            openTime = inventoryActivityStart(System.currentTimeMillis());
             wasOpen = true;
         }
         if (event.getPacketType() != PacketType.Play.Client.PLAYER_DIGGING) return;
@@ -38,6 +40,10 @@ public class InventoryM extends InventoryCheck {
         if (action != DiggingAction.DROP_ITEM && action != DiggingAction.DROP_ITEM_STACK && action != DiggingAction.SWAP_ITEM_WITH_OFFHAND) {
             return;
         }
+
+        if (action == DiggingAction.SWAP_ITEM_WITH_OFFHAND && !suspiciousCycle) return;
+
+        if (inventoryClosePending() && !suspiciousCycle) return;
         if (player.serverOpenedInventoryThisTick) return;
         if (System.currentTimeMillis() - openTime < 300) return;
         if (System.currentTimeMillis() - player.joinTime < 5000) return;

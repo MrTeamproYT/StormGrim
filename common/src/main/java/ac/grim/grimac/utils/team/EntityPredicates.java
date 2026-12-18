@@ -36,7 +36,13 @@ public final class EntityPredicates {
         if (playerCollisionRule == CollisionRule.NEVER) return false;
 
         final boolean isSameTeam = entityTeam != null && entityTeam.equals(playersTeam);
-        return (!isSameTeam || (entityCollisionRule != CollisionRule.PUSH_OWN_TEAM && playerCollisionRule != CollisionRule.PUSH_OWN_TEAM))
-                && (entityCollisionRule != CollisionRule.PUSH_OTHER_TEAMS && playerCollisionRule != CollisionRule.PUSH_OTHER_TEAMS || isSameTeam);
+        if (isSameTeam) {
+            // PUSH_OTHER_TEAMS must never enable collisions inside the same team.
+            return entityCollisionRule == CollisionRule.ALWAYS || playerCollisionRule == CollisionRule.ALWAYS
+                    || entityCollisionRule == CollisionRule.PUSH_OWN_TEAM || playerCollisionRule == CollisionRule.PUSH_OWN_TEAM;
+        }
+        // PUSH_OWN_TEAM must not enable collisions between different teams.
+        return entityCollisionRule == CollisionRule.ALWAYS || playerCollisionRule == CollisionRule.ALWAYS
+                || entityCollisionRule == CollisionRule.PUSH_OTHER_TEAMS || playerCollisionRule == CollisionRule.PUSH_OTHER_TEAMS;
     }
 }

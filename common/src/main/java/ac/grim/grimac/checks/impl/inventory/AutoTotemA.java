@@ -17,6 +17,8 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEn
 @CheckData(name = "AutoTotemA", configName = "AutoTotem", description = "Checks for inhuman totem re-equip speed", decay = 0.025)
 public class AutoTotemA extends Check implements PacketReceiveListener, PacketSendListener {
 
+    private static final int OFFHAND_SLOT = 45;
+
     private long totemPopTime = 0;
     private int totemPopTransaction = -1;
     private double buffer;
@@ -54,8 +56,9 @@ public class AutoTotemA extends Check implements PacketReceiveListener, PacketSe
         if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
             WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
             WrapperPlayClientClickWindow.WindowClickType type = click.getWindowClickType();
-            boolean offhandSlot = click.getSlot() == 45;
-            boolean swapOffhand = type == WrapperPlayClientClickWindow.WindowClickType.SWAP && (click.getButton() == 40 || offhandSlot);
+            boolean offhandSlot = click.getSlot() == OFFHAND_SLOT;
+            boolean swapOffhand = type == WrapperPlayClientClickWindow.WindowClickType.SWAP
+                    && (click.getButton() == 40 || offhandSlot);
             boolean pickupOffhand = offhandSlot && (type == WrapperPlayClientClickWindow.WindowClickType.PICKUP
                     || type == WrapperPlayClientClickWindow.WindowClickType.PICKUP_ALL
                     || type == WrapperPlayClientClickWindow.WindowClickType.QUICK_MOVE);
@@ -76,7 +79,8 @@ public class AutoTotemA extends Check implements PacketReceiveListener, PacketSe
         if (totemPopTransaction > player.lastTransactionReceived.get()) return;
 
         long delta = System.currentTimeMillis() - totemPopTime;
-        long adjustedDelta = Math.max(0, delta - (player.getTransactionPing() / 2));
+        long latencyCompensation = Math.min(delta, Math.max(0, player.getTransactionPing()));
+        long adjustedDelta = delta - latencyCompensation;
 
         if (debug) {
             ac.grim.grimac.utils.anticheat.LogUtil.info("[AutoTotemA] " + player.user.getName()

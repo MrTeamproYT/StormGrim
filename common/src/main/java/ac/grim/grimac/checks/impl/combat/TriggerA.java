@@ -39,7 +39,6 @@ public class TriggerA extends Check implements PacketReceiveListener {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
-        if (!TriggerH.hasEvidence(player)) buffer = 0;
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
             ticksSinceAttack++;
             return;
@@ -88,12 +87,12 @@ public class TriggerA extends Check implements PacketReceiveListener {
             }
 
             if (spread < maxSpread) {
-                if (++buffer > 8 && TriggerH.hasEvidence(player)) flagAndAlert("spread=" + spread + "ms");
+                boolean evidence = TriggerH.hasEvidence(player);
+                if (++buffer > (evidence ? 8 : 18)) flagAndAlert("spread=" + spread + "ms");
             } else {
                 buffer = Math.max(0, buffer - 0.05);
                 reward();
             }
-            if (!TriggerH.hasEvidence(player)) buffer = 0;
 
             count = 0;
         }

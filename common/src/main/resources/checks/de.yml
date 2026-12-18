@@ -227,6 +227,10 @@ checks:
     enabled: true   # experimental
   BadPacketsAE:
     enabled: true   # experimental
+  BadPacketsAF:
+    enabled: true   # experimental
+  BadPacketsAG:
+    enabled: true   # experimental
 
   # ======== Packet order ========
   PacketOrderA:
@@ -334,6 +338,9 @@ checks:
     enabled: true   # experimental
 
   InventoryAB:
+    enabled: true   # experimental
+
+  InventoryAC:
     enabled: true   # experimental
 
   # ======== Timer ========

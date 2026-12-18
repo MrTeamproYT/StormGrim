@@ -8,6 +8,7 @@ import ac.grim.grimac.platform.api.manager.cloud.CloudPlatformCommandArguments;
 import ac.grim.grimac.platform.api.player.PlatformPlayer;
 import ac.grim.grimac.platform.api.sender.Sender;
 import ac.grim.grimac.player.GrimPlayer;
+import ac.grim.grimac.utils.anticheat.LogUtil;
 import ac.grim.grimac.utils.anticheat.MessageUtil;
 import net.kyori.adventure.text.Component;
 import org.incendo.cloud.CommandManager;
@@ -44,6 +45,8 @@ public class GrimRecord implements BuildableCommand {
         Sender sender = context.sender();
         GrimPlayer player = resolve(sender, context.get("target"));
         if (player == null) return;
+        LogUtil.info("ML recording " + (label == 1 ? "cheat" : "legit") + " for " + player.getName()
+                + " started by " + sender.getName());
         sender.sendMessage(line(sender, "&a" + MlManager.INSTANCE.startRecording(player, label)));
     }
 
@@ -52,12 +55,14 @@ public class GrimRecord implements BuildableCommand {
         PlayerSelector selector = context.getOrDefault("target", null);
         if (selector == null) {
             int count = MlManager.INSTANCE.stopAllRecordings();
+            LogUtil.info("ML recording stopped for all players by " + sender.getName() + " (" + count + " samples)");
             sender.sendMessage(line(sender, "&7Stopped all recordings. Samples captured: &f" + count));
             return;
         }
         GrimPlayer player = resolve(sender, selector);
         if (player == null) return;
         int count = MlManager.INSTANCE.stopRecording(player.getUniqueId());
+        LogUtil.info("ML recording for " + player.getName() + " stopped by " + sender.getName() + " (" + count + " samples)");
         sender.sendMessage(line(sender, "&7Stopped recording &f" + player.getName() + "&7. Samples captured: &f" + count));
     }
 

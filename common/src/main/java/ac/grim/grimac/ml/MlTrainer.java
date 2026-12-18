@@ -10,6 +10,7 @@ import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
 public final class MlTrainer {
+    private static final int MIN_TRAIN_SAMPLES = 20;
     private static final double L2 = 1.0E-4;
     private static final long TRAIN_BUDGET_NANOS = TimeUnit.SECONDS.toNanos(90);
 
@@ -26,8 +27,8 @@ public final class MlTrainer {
                 samples.add(sample);
             }
         }
-        if (samples.size() < 8) {
-            throw new IllegalArgumentException("Need at least 8 valid samples");
+        if (samples.size() < MIN_TRAIN_SAMPLES) {
+            throw new IllegalArgumentException("Need at least " + MIN_TRAIN_SAMPLES + " valid samples");
         }
         int positives = 0;
         for (MlSample sample : samples) positives += sample.cheat() ? 1 : 0;
@@ -67,7 +68,7 @@ public final class MlTrainer {
             }
         }
 
-        Split split = split(x, y, seed);
+        Split split = split(x, y, uuidsByRow(samples, n), seed);
         double positiveWeight = Math.min(12.0, n / (2.0 * positives));
         double negativeWeight = Math.min(12.0, n / (2.0 * negatives));
 
@@ -113,6 +114,7 @@ public final class MlTrainer {
         model.f1 = best.f1;
         model.auc = best.auc;
         model.logLoss = best.logLoss;
+        model.groupSplit = split.grouped;
         return model;
     }
 
@@ -387,7 +389,75 @@ public final class MlTrainer {
         return (rankSum - positives * (positives + 1) / 2.0) / (positives * (double) negatives);
     }
 
-    private static Split split(double[][] x, int[] y, long seed) {
+    private static Split split(double[][] x, int[] y, String[] uuids, long seed) {
+        // Group by UUID so samples from the same player do not leak between train/val.
+        // This makes validation closer to "unseen player" behavior and reduces overfit.
+        java.util.Map<String, List<Integer>> byUuid = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < y.length; i++) {
+            String key = uuids != null && i < uuids.length && uuids[i] != null ? uuids[i] : "row-" + i;
+            byUuid.computeIfAbsent(key, ignored -> new ArrayList<>()).add(i);
+        }
+        List<String> groups = new ArrayList<>(byUuid.keySet());
+        Collections.shuffle(groups, new Random(seed));
+
+        List<Integer> positiveGroups = new ArrayList<>();
+        List<Integer> negativeGroups = new ArrayList<>();
+        for (int g = 0; g < groups.size(); g++) {
+            List<Integer> rows = byUuid.get(groups.get(g));
+            boolean hasPositive = false;
+            boolean hasNegative = false;
+            for (int row : rows) {
+                if (y[row] == 1) hasPositive = true;
+                else hasNegative = true;
+            }
+            if (hasPositive) positiveGroups.add(g);
+            if (hasNegative) negativeGroups.add(g);
+        }
+
+        boolean canGroupSplit = positiveGroups.size() >= 2 && negativeGroups.size() >= 2 && groups.size() >= 3;
+        if (canGroupSplit) {
+            boolean[] validation = new boolean[y.length];
+            int validationPositives = 0;
+            int validationNegatives = 0;
+            // Prefer putting whole players into validation.
+            for (int idx : positiveGroups) {
+                if (validationPositives >= Math.max(1, (int) Math.round(countLabel(y, byUuid.get(groups.get(idx)), 1) + validationPositives * 0.0))) {
+                    // no-op; handled below by ratio
+                }
+            }
+            // Simple ratio-based whole-group selection.
+            int totalPos = countTotal(y, 1);
+            int totalNeg = countTotal(y, 0);
+            int targetPos = totalPos >= 8 ? Math.max(1, (int) Math.round(totalPos * 0.2)) : 0;
+            int targetNeg = totalNeg >= 8 ? Math.max(1, (int) Math.round(totalNeg * 0.2)) : 0;
+            // Select groups that contain positives/negatives until target reached.
+            for (int gi : positiveGroups) {
+                if (validationPositives >= targetPos) break;
+                for (int row : byUuid.get(groups.get(gi))) {
+                    if (!validation[row]) {
+                        validation[row] = true;
+                        if (y[row] == 1) validationPositives++; else validationNegatives++;
+                    }
+                }
+            }
+            for (int gi : negativeGroups) {
+                if (validationNegatives >= targetNeg) break;
+                for (int row : byUuid.get(groups.get(gi))) {
+                    if (!validation[row]) {
+                        validation[row] = true;
+                        if (y[row] == 1) validationPositives++; else validationNegatives++;
+                    }
+                }
+            }
+
+            int trainPos = totalPos - validationPositives;
+            int trainNeg = totalNeg - validationNegatives;
+            if (validationPositives > 0 && validationNegatives > 0 && trainPos >= 2 && trainNeg >= 2) {
+                return buildSplit(x, y, validation, true);
+            }
+            // fall through to row split when group split is impossible
+        }
+
         List<Integer> positives = new ArrayList<>();
         List<Integer> negatives = new ArrayList<>();
         for (int i = 0; i < y.length; i++) {
@@ -400,11 +470,15 @@ public final class MlTrainer {
         int validationNegatives = negatives.size() >= 8 ? Math.max(2, (int) Math.round(negatives.size() * 0.2)) : 0;
         int trainCount = positives.size() + negatives.size() - validationPositives - validationNegatives;
         if (trainCount < 6 || positives.size() - validationPositives < 2 || negatives.size() - validationNegatives < 2) {
-            return new Split(x, y, new double[0][], new int[0]);
+            return new Split(x, y, new double[0][], new int[0], false);
         }
         boolean[] validation = new boolean[y.length];
         for (int i = 0; i < validationPositives; i++) validation[positives.get(i)] = true;
         for (int i = 0; i < validationNegatives; i++) validation[negatives.get(i)] = true;
+        return buildSplit(x, y, validation, false);
+    }
+
+    private static Split buildSplit(double[][] x, int[] y, boolean[] validation, boolean grouped) {
         List<double[]> trainRows = new ArrayList<>();
         List<Integer> trainLabels = new ArrayList<>();
         List<double[]> validationRows = new ArrayList<>();
@@ -424,7 +498,27 @@ public final class MlTrainer {
         double[][] valX = validationRows.toArray(new double[0][]);
         int[] valY = new int[validationLabels.size()];
         for (int i = 0; i < valY.length; i++) valY[i] = validationLabels.get(i);
-        return new Split(trainX, trainY, valX, valY);
+        return new Split(trainX, trainY, valX, valY, grouped);
+    }
+
+    private static String[] uuidsByRow(List<MlSample> samples, int n) {
+        String[] uuids = new String[n];
+        for (int i = 0; i < n && i < samples.size(); i++) {
+            uuids[i] = samples.get(i).uuid();
+        }
+        return uuids;
+    }
+
+    private static int countLabel(int[] y, List<Integer> rows, int label) {
+        int count = 0;
+        for (int row : rows) if (y[row] == label) count++;
+        return count;
+    }
+
+    private static int countTotal(int[] y, int label) {
+        int count = 0;
+        for (int value : y) if (value == label) count++;
+        return count;
     }
 
     private static void shuffle(int[] values, Random random) {
@@ -471,7 +565,7 @@ public final class MlTrainer {
         return String.format(Locale.ROOT, "%.2f%%", value);
     }
 
-    private record Split(double[][] trainX, int[] trainY, double[][] valX, int[] valY) {
+    private record Split(double[][] trainX, int[] trainY, double[][] valX, int[] valY, boolean grouped) {
     }
 
     private record Forward(double[][] activations, double[][] preActivations) {

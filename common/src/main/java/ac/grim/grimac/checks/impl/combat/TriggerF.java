@@ -24,7 +24,6 @@ public class TriggerF extends Check implements PacketReceiveListener {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
-        if (!TriggerH.hasEvidence(player)) buffer = 0;
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
             ticksSinceAttack++;
             return;
@@ -62,8 +61,9 @@ public class TriggerF extends Check implements PacketReceiveListener {
         lastInterval = interval;
 
         if (sameStreak >= 10) {
+            boolean evidence = TriggerH.hasEvidence(player);
             buffer++;
-            if (buffer > 3 && TriggerH.hasEvidence(player)) {
+            if (buffer > (evidence ? 3 : 8)) {
                 flagAndAlert("streak=" + sameStreak + " interval=" + interval);
             }
             sameStreak = 8;

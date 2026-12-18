@@ -21,17 +21,19 @@ public class InventoryQ extends InventoryCheck implements PostPredictionListener
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
         if (!predictionComplete.isChecked()) return;
         long now = System.currentTimeMillis();
-        boolean open = player.hasInventoryOpen || player.inventory.openWindowID != 0 || player.isInventoryInteractionRecent(150);
+        boolean open = inventoryContextActive();
         if (!open) {
             wasOpen = false;
-            ticks = Math.max(0, ticks - 1);
+
+            if (now - player.lastInventoryClickAt > 1500L && now - player.lastInventoryCloseAt > 1500L) {
+                ticks = Math.max(0, ticks - 1);
+            }
             reward();
             return;
         }
         if (!wasOpen) {
-            openTime = player.hasInventoryOpen ? player.lastInventoryOpen : now;
+            openTime = effectiveInventoryOpenTime(now);
             wasOpen = true;
-            ticks = 0;
         }
         if (player.serverOpenedInventoryThisTick) return;
         if (now - openTime < 300) return;

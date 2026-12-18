@@ -28,6 +28,7 @@ public class CrashA extends Check implements PrePredictionPacketReceiveListener 
     // Diagnostic switch (CrashA.debug). Logs the raw numbers behind every unrecognised jump so the root
     // cause - why the teleport was not accepted - is visible from one arena log. Off by default.
     private boolean debug = false;
+    private double jumpBuffer;
 
     public CrashA(GrimPlayer player) {
         super(player);
@@ -119,13 +120,24 @@ public class CrashA extends Check implements PrePredictionPacketReceiveListener 
             // NEW setback only when one isn't already pending (don't spam). A cooperative player mid-setback is
             // caught on the destination gate above, not here, so cancelling during a pending setback only hits
             // the flooder - the setback is itself a server teleport, so the next honest packet lands on it.
+            jumpBuffer += 1.0;
+            if (jumpBuffer >= 3.0) {
+                if (flagAndAlert(String.format(java.util.Locale.ROOT,
+                        "jump=%.1f d=(%.1f,%.1f,%.1f) pendingTp=%d",
+                        Math.sqrt(dx * dx + dy * dy + dz * dz), dx, dy, dz,
+                        player.getSetbackTeleportUtil().pendingTeleports.size()))) {
+                    jumpBuffer = 1.0;
+                }
+            }
             if (flying && !player.inVehicle() && !player.getSetbackTeleportUtil().shouldBlockMovement()) {
                 executeViolationSetback();
             }
             event.setCancelled(true);
             player.onPacketCancel();
+            return;
         }
 
+        jumpBuffer = Math.max(0.0D, jumpBuffer - 0.1D);
         lastWire = clamped;
     }
 }

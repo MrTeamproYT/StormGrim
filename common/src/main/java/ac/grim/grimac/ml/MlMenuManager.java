@@ -28,6 +28,7 @@ public final class MlMenuManager {
 
     private final Map<UUID, OpenMenu> menus = new ConcurrentHashMap<>();
     private final AtomicInteger windowIds = new AtomicInteger(121);
+    private static final long TICK_REFRESH_INTERVAL_MS = 500L;
 
     private MlMenuManager() {
     }
@@ -141,7 +142,9 @@ public final class MlMenuManager {
                 menus.remove(entry.getKey());
                 continue;
             }
-            refresh(viewer, entry.getValue());
+            OpenMenu menu = entry.getValue();
+            if (now - menu.lastRefreshAt < TICK_REFRESH_INTERVAL_MS) continue;
+            refresh(viewer, menu);
         }
     }
 
@@ -162,6 +165,7 @@ public final class MlMenuManager {
             buildProfile(viewer, menu, contents, actions);
         }
         menu.actions = actions;
+        menu.lastRefreshAt = System.currentTimeMillis();
         viewer.user.sendPacket(new WrapperPlayServerWindowItems(menu.windowId, ++menu.stateId, contents, ItemStack.EMPTY));
     }
 
@@ -399,6 +403,7 @@ public final class MlMenuManager {
         private int page;
         private final int windowId;
         private int stateId;
+        private volatile long lastRefreshAt;
         private volatile Map<Integer, MenuAction> actions = Map.of();
 
         private OpenMenu(MenuType type, UUID target, int page, int windowId) {
