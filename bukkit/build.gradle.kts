@@ -34,8 +34,11 @@ repositories {
         mavenContent { snapshotsOnly() }
     }
     val grimLegacySnapshots = maven("https://repo.grim.ac/snapshots")
+    val codeMcSnapshots = maven("https://repo.codemc.io/repository/maven-snapshots/") {
+        mavenContent { snapshotsOnly() }
+    }
     exclusiveContent {
-        forRepositories(*listOfNotNull(localOverride, grimPublicReleases, grimPublicSnapshots, grimLegacySnapshots).toTypedArray())
+        forRepositories(*listOfNotNull(localOverride, grimPublicReleases, grimPublicSnapshots, grimLegacySnapshots, codeMcSnapshots).toTypedArray())
         filter {
             includeGroup("ac.grim.grimac")
             includeGroup("com.github.retrooper")
@@ -288,6 +291,35 @@ bukkit {
             default = Permission.Default.FALSE
         }
 
+        register("grim.holo") {
+            description = "Toggle Aim/Move holograms"
+            default = Permission.Default.OP
+        }
+
+        register("grim.effectpunish") {
+            description = "Use animated punishment"
+            default = Permission.Default.OP
+        }
+
+        register("grim.trigger") {
+            description = "Toggle bait entities"
+            default = Permission.Default.OP
+        }
+
+        register("grim.debug") {
+            description = "Toggle debug output"
+            default = Permission.Default.OP
+        }
+
+        register("grim.help") {
+            description = "Show help"
+            default = Permission.Default.OP
+        }
+
+        register("grim.reload") {
+            description = "Reload StormGrim"
+            default = Permission.Default.OP
+        }
     }
 }
 

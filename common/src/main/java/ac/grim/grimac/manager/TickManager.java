@@ -5,7 +5,6 @@ import ac.grim.grimac.manager.tick.impl.ClearRecentlyUpdatedBlocks;
 import ac.grim.grimac.manager.tick.impl.ClientVersionSetter;
 import ac.grim.grimac.manager.tick.impl.ResetTick;
 import ac.grim.grimac.manager.tick.impl.TickInventory;
-import ac.grim.grimac.manager.tick.impl.TickMl;
 import ac.grim.grimac.manager.tick.impl.TickPermissions;
 import com.google.common.collect.ClassToInstanceMap;
 import com.google.common.collect.ImmutableClassToInstanceMap;
@@ -19,7 +18,6 @@ public class TickManager {
     public TickManager() {
         syncTick = new ImmutableClassToInstanceMap.Builder<Tickable>()
                 .put(ResetTick.class, new ResetTick())
-                .put(TickMl.class, new TickMl())
                 .build();
 
         asyncTick = new ImmutableClassToInstanceMap.Builder<Tickable>()

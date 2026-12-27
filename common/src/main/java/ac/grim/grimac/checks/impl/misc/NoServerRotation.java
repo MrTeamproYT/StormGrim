@@ -80,7 +80,7 @@ public class NoServerRotation extends Check implements PacketReceiveListener, Pa
         float dYaw = Math.abs(wrapDegrees(loc.getYaw() - p.yaw));
         float dPitch = Math.abs(loc.getPitch() - GrimMath.clamp(p.pitch, -90f, 90f));
 
-        if ((!p.relYaw && dYaw != 0) || (!p.relPitch && dPitch != 0)) {
+        if ((!p.relYaw && dYaw > 0.01f) || (!p.relPitch && dPitch > 0.01f)) {
             flagAndAlert(String.format("dYaw=%.4f, dPitch=%.4f", dYaw, dPitch));
         }
     }

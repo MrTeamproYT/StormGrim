@@ -16,7 +16,7 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPl
 
 import java.util.StringJoiner;
 
-@CheckData(name = "InventoryD", setback = 1, decay = 0.25)
+@CheckData(name = "InventoryD", stableKey = "grim.inventory.open_move", setback = 1, decay = 0.25)
 public class InventoryD extends InventoryCheck implements PostPredictionListener {
     private int horseJumpVerbose;
     private double buffer;
@@ -79,6 +79,10 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
             boolean openMoveConfirmed = openMoveTicks >= 2;
             boolean recentOffhandSwap = lastOffhandSwapAt > 0L && now - lastOffhandSwapAt <= 300L;
             boolean quickCycle = singleQuickOpenClickClose(now);
+            if (quickCycle) {
+                buffer = Math.max(0, buffer - 0.5);
+                openMoveTicks = 0;
+            }
             boolean movingClose = recentClick && horizontal > groundMoveThreshold
                     && openMoveConfirmed && !recentOffhandSwap && !quickCycle && !isPushUncertain();
             if (movingClose) {
@@ -114,9 +118,11 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
                 }
                 buffer = 0;
             }
-            buffer = 0;
-            openMoveTicks = 0;
-            wasInventoryOpen = false;
+            if (!inventoryCycleSuspicious(now)) {
+                buffer = 0;
+                openMoveTicks = 0;
+                wasInventoryOpen = false;
+            }
         }
     }
 
@@ -174,7 +180,12 @@ public class InventoryD extends InventoryCheck implements PostPredictionListener
             return;
         }
         if (singleQuickOpenClickClose(now)) {
-            buffer = decayOnExempt(buffer, 0.25D);
+            buffer = Math.max(0, buffer - 0.5);
+            openMoveTicks = 0;
+            return;
+        }
+        if (player.getTransactionPing() > 250L) {
+            buffer = Math.max(0, buffer - 0.25);
             return;
         }
 

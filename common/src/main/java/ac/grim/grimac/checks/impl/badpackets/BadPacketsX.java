@@ -15,6 +15,7 @@ public class BadPacketsX extends Check implements PacketReceiveListener, PostPre
     private boolean sprint;
     private boolean sneak;
     private int flags;
+    private int duplicateStreak;
 
     public BadPacketsX(GrimPlayer player) {
         super(player);
@@ -44,6 +45,7 @@ public class BadPacketsX extends Check implements PacketReceiveListener, PostPre
     public void onPacketReceive(PacketReceiveEvent event) {
         if (!player.cameraEntity.isSelf() || isTickPacket(event.getPacketType())) {
             sprint = sneak = false;
+            duplicateStreak = 0;
             return;
         }
 
@@ -51,9 +53,11 @@ public class BadPacketsX extends Check implements PacketReceiveListener, PostPre
             switch (new WrapperPlayClientEntityAction(event).getAction()) {
                 case START_SNEAKING, STOP_SNEAKING -> {
                     if (sneak) {
-                        if (player.canSkipTicks() || flag()) {
+                        if (++duplicateStreak >= 2 && (player.canSkipTicks() || flag())) {
                             flags++;
                         }
+                    } else {
+                        duplicateStreak = 0;
                     }
 
                     sneak = true;
@@ -64,9 +68,11 @@ public class BadPacketsX extends Check implements PacketReceiveListener, PostPre
                     }
 
                     if (sprint) {
-                        if (player.canSkipTicks() || flag()) {
+                        if (++duplicateStreak >= 2 && (player.canSkipTicks() || flag())) {
                             flags++;
                         }
+                    } else {
+                        duplicateStreak = 0;
                     }
 
                     sprint = true;

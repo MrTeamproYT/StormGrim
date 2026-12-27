@@ -214,6 +214,7 @@ public class CheckManager implements BasicReloadable {
                 .put(SprintWrap.class, new SprintWrap(player))
                 .put(InventoryP.class, new InventoryP(player))
                 .put(AutoTotemB.class, new AutoTotemB(player))
+                .put(AutoTotemA.class, new AutoTotemA(player))
                 .put(AutoSwapC.class, new AutoSwapC(player))
                 .put(AutoTotemD.class, new AutoTotemD(player))
                 .put(AutoTotemC.class, new AutoTotemC(player))
@@ -472,6 +473,8 @@ public class CheckManager implements BasicReloadable {
 
     @Override
     public void reload() {
+        ac.grim.grimac.checks.LagWaveGuard.INSTANCE.reload(
+                GrimAPI.INSTANCE.getConfigManager().getConfig());
         for (AbstractProcessor processor : processors.values()) {
             processor.reload();
         }

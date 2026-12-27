@@ -130,7 +130,7 @@ public class PacketStaffListSpoof extends PacketListenerAbstract {
         antiKillAuraPingValue = Math.max(0, Math.min(1000, config.getIntElse("spoof.anti-killaura-ping-value", 5)));
         antiKillAuraStaffTeam = config.getBooleanElse("spoof.anti-killaura-staff-team", false);
         String staffPrefix = config.getStringElse("spoof.anti-killaura-staff-prefix", "");
-        antiKillAuraStaffPrefix = staffPrefix.isEmpty()
+        antiKillAuraStaffPrefix = staffPrefix == null || staffPrefix.isEmpty()
                 ? Component.empty()
                 : (config.getBooleanElse("spoof.parse-colors", false)
                 ? MessageUtil.miniMessage(staffPrefix)
@@ -431,14 +431,7 @@ public class PacketStaffListSpoof extends PacketListenerAbstract {
     }
 
     private static UUID profileId(String name) {
-        for (PlatformPlayer online : GrimAPI.INSTANCE.getPlatformPlayerFactory().getOnlinePlayers()) {
-            UUID uuid = online.getUniqueId();
-            if (uuid == null) continue;
-            return uuid.version() == 3
-                    ? UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8))
-                    : UUID.randomUUID();
-        }
-        return UUID.randomUUID();
+        return UUID.nameUUIDFromBytes(("grim-fake:" + name).getBytes(StandardCharsets.UTF_8));
     }
 
     @Override

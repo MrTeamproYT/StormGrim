@@ -102,6 +102,7 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
 
     @Override
     public void onDisable() {
+        ac.grim.grimac.manager.EffectPunishManager.INSTANCE.onDisable();
         GrimAPI.INSTANCE.stop();
     }
 
@@ -202,15 +203,7 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
                 ExecutionCoordinator.simpleCoordinator(),
                 senderFactory.get()
         );
-        if (manager.hasCapability(CloudBukkitCapabilities.NATIVE_BRIGADIER)) {
-            try {
-                manager.registerBrigadier();
-                CloudBrigadierManager<Sender, ?> cbm = manager.brigadierManager();
-                cbm.settings().set(BrigadierSetting.FORCE_EXECUTABLE, true);
-            } catch (Throwable t) {
-                LogUtil.error("Failed to register Brigadier native completions. Falling back to standard completions.", t);
-            }
-        } else if (manager.hasCapability(CloudBukkitCapabilities.ASYNCHRONOUS_COMPLETION)) {
+        if (manager.hasCapability(CloudBukkitCapabilities.ASYNCHRONOUS_COMPLETION)) {
             manager.registerAsynchronousCompletions();
         }
         return manager;

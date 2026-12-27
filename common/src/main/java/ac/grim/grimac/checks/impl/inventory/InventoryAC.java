@@ -64,7 +64,11 @@ public class InventoryAC extends InventoryCheck {
 
         if (event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END) {
             long tickNanos = System.nanoTime();
-
+            boolean syntheticTickEnd = player.packetStateData.knownInput.moving()
+                    && !player.isSprinting && !player.isSneaking
+                    && player.inventoryInteractionUntil > now
+                    && !player.inventoryContextActive();
+            if (syntheticTickEnd) return;
 
             if (preTickClickPending && tickNanos - preTickClickNanos <= TICK_END_MAX_DELAY_NANOS) {
                 if (streak == 0) firstStreakClickAt = lastStreakClickAt;
@@ -78,11 +82,14 @@ public class InventoryAC extends InventoryCheck {
 
         boolean afterTickEnd = tickEndPending
                 && System.nanoTime() - tickEndNanos <= TICK_END_MAX_DELAY_NANOS;
-        tickEndPending = false;
+        if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW
+                || isFlying(event.getPacketType())) {
+            tickEndPending = false;
+        }
 
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
             WrapperPlayClientCloseWindow close = new WrapperPlayClientCloseWindow(event);
-            boolean synthesized = isSyntheticClose() || closeTransaction != NONE || closePacketsToSkip > 0;
+            boolean synthesized = isSyntheticClose() || activeCloseTransaction() != NONE || closePacketsToSkip() > 0;
             super.onPacketReceive(event);
             if (synthesized || event.isCancelled()) return;
             handleClose(close, now);
@@ -90,7 +97,7 @@ public class InventoryAC extends InventoryCheck {
         }
 
         if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
-            boolean synthesized = closeTransaction != NONE || closePacketsToSkip > 0;
+            boolean synthesized = activeCloseTransaction() != NONE || closePacketsToSkip() > 0;
             super.onPacketReceive(event);
             if (synthesized || event.isCancelled()) {
                 resetStreak();

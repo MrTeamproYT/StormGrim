@@ -17,7 +17,7 @@ public class InventoryS extends InventoryCheck implements PostPredictionListener
 
     private static final int FREE_NORMAL_CLICKS = 6;
     private static final int FREE_DRAG_STARTS = 2;
-    private static final int FREE_DRAG_STEPS = 64;
+    private static final int FREE_DRAG_STEPS = 9;
     private int clicksThisTick;
     private int dragStartsThisTick;
     private int dragStepsThisTick;
@@ -37,11 +37,15 @@ public class InventoryS extends InventoryCheck implements PostPredictionListener
             return;
         }
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
-        if (!player.inventoryContextActive() || player.inVehicle()) return;
+        if (player.inVehicle() || player.gamemode == com.github.retrooper.packetevents.protocol.player.GameMode.CREATIVE
+                || player.gamemode == com.github.retrooper.packetevents.protocol.player.GameMode.SPECTATOR) return;
         if (player.gamemode == com.github.retrooper.packetevents.protocol.player.GameMode.CREATIVE
                 || player.gamemode == com.github.retrooper.packetevents.protocol.player.GameMode.SPECTATOR) return;
         if (player.compensatedEntities.self == null || player.compensatedEntities.self.isDead) return;
-        if (isSyntheticClose()) return;
+        if (isSyntheticClose() || inventoryClosePending() || player.getTransactionPing() > 250L) return;
+        if (player.uncertaintyHandler.isSteppingOnIce
+                || player.uncertaintyHandler.isSteppingOnHoney || player.uncertaintyHandler.isSteppingOnSlime
+                || isPushUncertain()) return;
 
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
         if (!isKnownWindow(click.getWindowId())) return;

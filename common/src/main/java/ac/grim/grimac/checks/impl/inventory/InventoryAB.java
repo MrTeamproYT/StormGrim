@@ -74,7 +74,7 @@ public class InventoryAB extends InventoryCheck {
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
         boolean ignoreClose = event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW
-                && (isSyntheticClose() || closeTransaction != NONE || closePacketsToSkip > 0);
+                && (isSyntheticClose() || activeCloseTransaction() != NONE || closePacketsToSkip() > 0);
         super.onPacketReceive(event);
         if (ignoreClose) {
             return;

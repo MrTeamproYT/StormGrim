@@ -53,22 +53,22 @@ public class SetbackTeleportUtil extends GrimProcessor implements PostPrediction
     private static final GrimTeleportEvent.Channel TELEPORT_CHANNEL = GrimAPI.INSTANCE.getEventBus().get(GrimTeleportEvent.class);
     private static final GrimPlayerSetbackEvent.Channel PLAYER_SETBACK_CHANNEL = GrimAPI.INSTANCE.getEventBus().get(GrimPlayerSetbackEvent.class);
     // Sync to netty, a player MUST accept a teleport to spawn into the world
-    private double safePositionThreshold = 0.001;
+    private volatile double safePositionThreshold = 0.001;
 
     // A teleport is used to end the loading screen.  Some cheats pretend to never end the loading screen
     // in an attempt to disable the anticheat.  Be careful.
     // We fix this by blocking serverbound movements until the player is out of the loading screen.
-    public boolean hasAcceptedSpawnTeleport = false;
+    public volatile boolean hasAcceptedSpawnTeleport = false;
     // Was there a ghost block that forces us to block offsets until the player accepts their teleport?
-    public boolean blockOffsets = false;
-    public SetbackPosWithVector lastKnownGoodPosition;
+    public volatile boolean blockOffsets = false;
+    public volatile SetbackPosWithVector lastKnownGoodPosition;
     // Are we currently sending setback stuff?
-    public boolean isSendingSetback = false;
-    public int cheatVehicleInterpolationDelay = 0;
+    public volatile boolean isSendingSetback = false;
+    public volatile int cheatVehicleInterpolationDelay = 0;
     // This required setback data is the head of the teleport.
     // It is set by both bukkit and netty due to going on the bukkit thread to setback players
     @Getter
-    private SetBackData requiredSetBack = null;
+    private volatile SetBackData requiredSetBack = null;
     private long lastWorldResync = 0;
 
     public SetbackTeleportUtil(GrimPlayer player) {
@@ -437,6 +437,7 @@ public class SetbackTeleportUtil extends GrimProcessor implements PostPrediction
                 // The player ignored the teleport (and this teleport matters), resynchronize
                 player.checkManager.get(BadPacketsN.class).flag();
                 pendingTeleports.poll();
+                if (requiredSetBack == null) continue; // F1: may be null before the first teleport
                 requiredSetBack.setPlugin(false);
                 if (pendingTeleports.isEmpty()) {
                     sendSetback(requiredSetBack);
@@ -521,6 +522,14 @@ public class SetbackTeleportUtil extends GrimProcessor implements PostPrediction
                 !player.getSetbackTeleportUtil().hasAcceptedSpawnTeleport);
     }
 
+    /** Sends a cosmetic teleport (punishment animation) without touching authoritative teleport state. */
+    public void sendCosmeticTeleport(Vector3d pos, float yaw, float pitch, int teleportId) {
+        com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerPositionAndLook packet =
+                new com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerPositionAndLook(
+                        pos, yaw, pitch, (byte) 0, teleportId, false);
+        player.user.sendPacket(packet);
+    }
+
     public void addSentTeleport(Location position, @Nullable Vector3d velocity, int transaction, RelativeFlag flags, boolean plugin, int teleportId) {
         // Clients below 1.21.2 do not have this.
         if (player.getClientVersion().isOlderThan(ClientVersion.V_1_21_2)) {
@@ -537,20 +546,28 @@ public class SetbackTeleportUtil extends GrimProcessor implements PostPrediction
                 teleportId
         );
         pendingTeleports.add(data);
+        // F5: a desynced client that never ACKs transactions must not grow this queue without bound.
+        while (pendingTeleports.size() > 32) {
+            pendingTeleports.poll();
+        }
 
         Vector3d safePosition = new Vector3d(position.getX(), position.getY(), position.getZ());
 
-        // We must convert relative teleports to avoid them becoming client controlled in the case of setback
+        // We must convert relative teleports to avoid them becoming client controlled in the case of setback.
+        // After a respawn lastKnownGoodPosition is null — fall back to the player's current position.
+        Vector3d reference = lastKnownGoodPosition != null ? lastKnownGoodPosition.pos
+                : new Vector3d(player.x, player.y, player.z);
+
         if (flags.has(RelativeFlag.X)) {
-            safePosition = safePosition.withX(safePosition.getX() + lastKnownGoodPosition.pos.getX());
+            safePosition = safePosition.withX(safePosition.getX() + reference.getX());
         }
 
         if (flags.has(RelativeFlag.Y)) {
-            safePosition = safePosition.withY(safePosition.getY() + lastKnownGoodPosition.pos.getY());
+            safePosition = safePosition.withY(safePosition.getY() + reference.getY());
         }
 
         if (flags.has(RelativeFlag.Z)) {
-            safePosition = safePosition.withZ(safePosition.getZ() + lastKnownGoodPosition.pos.getZ());
+            safePosition = safePosition.withZ(safePosition.getZ() + reference.getZ());
         }
 
         data = new TeleportData(safePosition, 0, 0, velocity, RelativeFlag.YAW.or(RelativeFlag.PITCH), transaction, teleportId);

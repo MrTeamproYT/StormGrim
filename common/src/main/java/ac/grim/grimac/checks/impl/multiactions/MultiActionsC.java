@@ -44,7 +44,7 @@ public class MultiActionsC extends InventoryCheck {
         super.onPacketReceive(event);
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
         if (player.serverOpenedInventoryThisTick) return;
-        if (closeTransaction != NONE) return;
+        if (activeCloseTransaction() != NONE) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
         if (player.inVehicle() || player.isFlying || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming || player.isClimbing) return;
         if (player.wasTouchingWater || player.wasTouchingLava) return;

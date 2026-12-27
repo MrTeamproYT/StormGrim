@@ -149,9 +149,6 @@ public class CompensatedInventory extends GrimProcessor implements PacketReceive
         }
         player.lastInventoryCloseAt = now;
         if (player.inventorySession != null) player.inventorySession.onClose(now);
-
-
-
         return true;
     }
 
@@ -457,19 +454,21 @@ public class CompensatedInventory extends GrimProcessor implements PacketReceive
 
 
             Optional<Map<Integer, ItemStack>> slots = click.getSlots();
-            slots.ifPresent(integerItemStackMap -> integerItemStackMap.keySet().forEach(this::markPlayerSlotAsChanged));
-
-
+            slots.ifPresent(integerItemStackMap -> integerItemStackMap.keySet()
+                    .forEach(s -> {
+                        if (s >= 0 && s < 64) markPlayerSlotAsChanged(s);
+                    }));
 
             int button = click.getButton();
-
-
             int slot = click.getSlot();
-
             WrapperPlayClientClickWindow.WindowClickType clickType = click.getWindowClickType();
 
-            if (slot == -1 || slot == -999 || slot < menu.getSlots().size()) {
-                menu.doClick(button, slot, clickType);
+            try {
+                if (slot >= 0 && slot < menu.getSlots().size() && button >= 0 && button <= 40) {
+                    menu.doClick(button, slot, clickType);
+                }
+            } catch (Exception ignored) {
+                // Malformed client click must never reach the Netty event loop as an uncaught exception.
             }
         } else if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
             WrapperPlayClientCloseWindow close = new WrapperPlayClientCloseWindow(event);
@@ -614,7 +613,7 @@ public class CompensatedInventory extends GrimProcessor implements PacketReceive
             if (items.getWindowId() == 0) {
                 player.latencyUtils.addRealTimeTask(player.lastTransactionSent.get(), () -> {
                     if (!isPacketInventoryActive) return;
-                    for (int i = 0; i < slots.size(); i++) {
+                    for (int i = 0; i < slots.size() && i < inventory.getSlots().size(); i++) {
                         inventory.getSlot(i).set(slots.get(i));
                     }
                     if (items.getCarriedItem().isPresent()) {

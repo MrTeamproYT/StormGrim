@@ -2,8 +2,6 @@ package ac.grim.grimac.command.commands;
 
 import ac.grim.grimac.GrimAPI;
 import ac.grim.grimac.command.BuildableCommand;
-import ac.grim.grimac.ml.MlManager;
-import ac.grim.grimac.ml.MlMenuManager;
 import ac.grim.grimac.platform.api.command.PlayerSelector;
 import ac.grim.grimac.platform.api.manager.cloud.CloudPlatformCommandArguments;
 import ac.grim.grimac.platform.api.player.PlatformPlayer;
@@ -48,24 +46,10 @@ public class GrimProfile implements BuildableCommand {
             sender.sendMessage(MessageUtil.getParsedComponent(sender, "player-not-found", "%prefix% &cPlayer is exempt or offline!"));
             return;
         }
-
-        if (sender.isPlayer() && sender.getPlatformPlayer() != null) {
-            MlMenuManager.INSTANCE.openProfile(sender, targetPlatformPlayer.getUniqueId());
-            return;
-        }
-
-        for (String message : GrimAPI.INSTANCE.getConfigManager().getConfig().getStringList("profile")) {
+for (String message : GrimAPI.INSTANCE.getConfigManager().getConfig().getStringList("profile")) {
             final Component component = MessageUtil.miniMessage(message);
             sender.sendMessage(MessageUtil.replacePlaceholders(grimPlayer, component));
         }
-
-        MlManager.PlayerInfo info = MlManager.INSTANCE.playerInfo(targetPlatformPlayer.getUniqueId());
-        if (info == null) return;
-        sender.sendMessage(Component.text("ML: " + MlManager.percent(info.averageScore())
-                + " avg | " + MlManager.percent(info.score()) + " current | " + info.flags() + " flags", NamedTextColor.AQUA));
-        for (MlManager.Teammate teammate : info.teammates()) {
-            sender.sendMessage(Component.text("Teammate " + teammate.name() + ": "
-                    + MlManager.percent(teammate.confidence()), NamedTextColor.GRAY));
-        }
-    }
 }
+}
+

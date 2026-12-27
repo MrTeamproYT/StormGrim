@@ -19,7 +19,7 @@ import com.github.retrooper.packetevents.protocol.world.BlockFace;
 import com.github.retrooper.packetevents.util.Vector3d;
 import com.github.retrooper.packetevents.util.Vector3i;
 
-@CheckData(name = "InvalidInteract", description = "Interacted with a block through a player", experimental = true, setback = 3)
+@CheckData(name = "InvalidInteract", stableKey = "grim.combat.invalid_interact", description = "Interacted with a block through a player", experimental = true, setback = 3)
 public class InvalidInteract extends BlockPlaceCheck implements BlockPlaceListener, BlockBreakListener {
     private double buffer;
 
@@ -42,7 +42,8 @@ public class InvalidInteract extends BlockPlaceCheck implements BlockPlaceListen
 
     private void check(Vector3i blockPos, String type) {
         if (player.gamemode == GameMode.SPECTATOR || player.gamemode == GameMode.CREATIVE) return;
-        if (player.inVehicle() || player.compensatedEntities.self.isDead) return;
+        if (player.inVehicle() || player.compensatedEntities == null || player.compensatedEntities.self == null
+                || player.compensatedEntities.self.isDead) return;
         if (player.packetStateData.lastPacketWasTeleport) return;
         if (player.getSetbackTeleportUtil().insideUnloadedChunk()) return;
         if (player.packetStateData.lastPacketWasOnePointSeventeenDuplicate) return;
@@ -52,6 +53,16 @@ public class InvalidInteract extends BlockPlaceCheck implements BlockPlaceListen
         double blockCenterX = blockPos.getX() + 0.5;
         double blockCenterY = blockPos.getY() + 0.5;
         double blockCenterZ = blockPos.getZ() + 0.5;
+
+        // FP guard: interacting with a block right against the player's own hitbox
+        // (digging under feet / hugging a wall) has ambiguous ray geometry and must not flag.
+        double blockToPlayerXZSq = (blockCenterX - player.x) * (blockCenterX - player.x)
+                + (blockCenterZ - player.z) * (blockCenterZ - player.z);
+        if (blockToPlayerXZSq < 2.25D && Math.abs(blockCenterY - (player.y + 0.9)) < 2.0D) {
+            buffer = Math.max(0, buffer - 0.25);
+            reward();
+            return;
+        }
 
         boolean anyMiss = false;
         PacketEntity hitPlayer = null;

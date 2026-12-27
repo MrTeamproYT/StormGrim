@@ -13,6 +13,7 @@ public class InventoryO extends InventoryCheck implements RotationListener {
     private long windowStart;
     private long openTime;
     private boolean wasOpen;
+    private int rotationSamples;
 
     public InventoryO(GrimPlayer player) {
         super(player);
@@ -21,10 +22,11 @@ public class InventoryO extends InventoryCheck implements RotationListener {
     @Override
     public void process(final RotationUpdate rotationUpdate) {
         long now = System.currentTimeMillis();
-        boolean open = inventoryGuiOpen();
+        boolean open = inventoryGuiOpen() && !inventoryClosePending();
         if (!open) {
             wasOpen = false;
-            score = Math.max(0, score - (inventoryClosePending() ? 0.1 : 0.5));
+            score = 0;
+            rotationSamples = 0;
             return;
         }
         if (!wasOpen) {
@@ -37,21 +39,27 @@ public class InventoryO extends InventoryCheck implements RotationListener {
         if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;
-        if (player.vehicleData.wasVehicleSwitch || player.packetStateData.horseInteractCausedForcedRotation) return;
+        if (player.vehicleData != null && (player.vehicleData.wasVehicleSwitch || player.packetStateData.horseInteractCausedForcedRotation)) return;
         if (player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10)) return;
 
         double delta = rotationUpdate.deltaYawABS() + rotationUpdate.deltaPitchABS();
         if (delta < 0.05) return;
         if (now - windowStart > 400) {
             score = 0;
+            rotationSamples = 0;
             windowStart = now;
         }
         score += delta;
-        if ((score > 8.0 || delta > 12.0) && flagAndAlert("delta=" + String.format(java.util.Locale.ROOT, "%.2f", delta) + " score=" + String.format(java.util.Locale.ROOT, "%.2f", score))) {
+        rotationSamples++;
+        if (rotationSamples >= 4 && score > 12.0
+                && flagAndAlert("delta=" + String.format(java.util.Locale.ROOT, "%.2f", delta)
+                + " score=" + String.format(java.util.Locale.ROOT, "%.2f", score)
+                + " samples=" + rotationSamples)) {
             if (!isNoSetbackPermission()) {
                 closeInventory();
             }
             score = 0;
+            rotationSamples = 0;
         }
     }
 }

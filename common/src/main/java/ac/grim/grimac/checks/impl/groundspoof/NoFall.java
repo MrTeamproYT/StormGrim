@@ -9,8 +9,11 @@ import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.nmsutil.Collisions;
 import ac.grim.grimac.utils.nmsutil.GetBoundingBox;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import com.github.retrooper.packetevents.event.PacketSendEvent;
+import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUseItem;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,16 +21,68 @@ import java.util.List;
 // Catches NoFalls for LOOK and GROUND packets
 // This check runs AFTER the predictions
 @CheckData(name = "NoFall", stableKey = "grim.groundspoof.no_fall", description = "Sent an on-ground packet while not colliding with the ground", setback = 10)
-public class NoFall extends Check implements PacketReceiveListener {
+public class NoFall extends Check implements PacketReceiveListener, ac.grim.grimac.checks.type.PacketSendListener {
+
+    private static final long PEARL_LINK_MS = 1000L;
+    private static final long PEARL_TP_GRACE_MS = 150L;
+    private static final double PEARL_MIN_FLIGHT_SQ = 4.0D;
 
     public boolean flipPlayerGroundStatus = false;
+    private long lastPearlThrowAt = 0L;
+    private long lastPearlTeleportAt = 0L;
+    private double pearlThrowX;
+    private double pearlThrowY;
+    private double pearlThrowZ;
 
     public NoFall(GrimPlayer player) {
         super(player);
     }
 
     @Override
+    public void onPacketSend(PacketSendEvent event) {
+        if (event.getPacketType() == PacketType.Play.Server.PLAYER_POSITION_AND_LOOK) {
+            long throwAge = lastPearlThrowAt > 0L ? System.currentTimeMillis() - lastPearlThrowAt : Long.MAX_VALUE;
+            if (throwAge <= PEARL_LINK_MS) {
+                com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerPositionAndLook tp =
+                        new com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerPositionAndLook(event);
+                double dx = tp.getX() - pearlThrowX;
+                double dy = tp.getY() - pearlThrowY;
+                double dz = tp.getZ() - pearlThrowZ;
+                double flightSq = dx * dx + dy * dy + dz * dz;
+                boolean pearlFlight = flightSq >= PEARL_MIN_FLIGHT_SQ && flightSq <= 1600.0D
+                        && throwAge >= 80L;
+                if (pearlFlight
+                        && player.getSetbackTeleportUtil().matchesPendingTeleport(tp.getX(), tp.getY(), tp.getZ())) {
+                    lastPearlTeleportAt = System.currentTimeMillis();
+                }
+                lastPearlThrowAt = 0L;
+            }
+        }
+    }
+
+    @Override
     public void onPacketReceive(PacketReceiveEvent event) {
+        if (event.getPacketType() == PacketType.Play.Client.USE_ITEM) {
+            try {
+                WrapperPlayClientUseItem use = new WrapperPlayClientUseItem(event);
+                if (use.getHand() == com.github.retrooper.packetevents.protocol.player.InteractionHand.MAIN_HAND
+                        && player.inventory.getHeldItem() != null
+                        && player.inventory.getHeldItem().getType() == ItemTypes.ENDER_PEARL) {
+                    lastPearlThrowAt = System.currentTimeMillis();
+                    pearlThrowX = player.x;
+                    pearlThrowY = player.y;
+                    pearlThrowZ = player.z;
+                } else if (use.getHand() == com.github.retrooper.packetevents.protocol.player.InteractionHand.OFF_HAND
+                        && player.inventory.getOffHand() != null
+                        && player.inventory.getOffHand().getType() == ItemTypes.ENDER_PEARL) {
+                    lastPearlThrowAt = System.currentTimeMillis();
+                    pearlThrowX = player.x;
+                    pearlThrowY = player.y;
+                    pearlThrowZ = player.z;
+                }
+            } catch (Exception ignored) {}
+            return;
+        }
         if (event.getPacketType() == PacketType.Play.Client.PLAYER_FLYING || event.getPacketType() == PacketType.Play.Client.PLAYER_ROTATION) {
             // The player hasn't spawned yet
             if (player.getSetbackTeleportUtil().insideUnloadedChunk()) return;
@@ -40,8 +95,14 @@ public class NoFall extends Check implements PacketReceiveListener {
             // Run this code IFF the player doesn't send the position, as that won't get processed by predictions
             if (wrapper.isOnGround() && !wrapper.hasPositionChanged()) {
                 if (!isNearGround(wrapper.isOnGround())) { // If player isn't near ground
+                    // Grace ONLY after a server teleport caused by an ender pearl, for 150ms,
+                    // so the client's ground packet can converge with the teleported position.
+                    long now = System.currentTimeMillis();
+                    boolean pearlTp = lastPearlTeleportAt > 0L && now - lastPearlTeleportAt <= PEARL_TP_GRACE_MS
+                            || (player.packetStateData.lastPacketWasTeleport
+                            && !player.isGliding && !player.wasGliding && !player.isFlying);
                     // 1.8 boats have a mind on their own... only flag if they're not near a boat or are on 1.9+
-                    if (!GhostBlockDetector.isGhostBlock(player)) flagWithSetback();
+                    if (!pearlTp && !GhostBlockDetector.isGhostBlock(player)) flagWithSetback();
                     if (shouldModifyPackets()) {
                         wrapper.setOnGround(false);
                         event.markForReEncode(true);

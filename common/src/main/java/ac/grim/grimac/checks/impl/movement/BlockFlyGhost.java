@@ -17,6 +17,7 @@ public class BlockFlyGhost extends Check implements PostPredictionListener {
     private static final Verbose V = Verbose.of("ticks={sint}, ping={sint}ms");
 
     private int sustained;
+    private long lastFlagAt;
     private int minTicks = 6;
     private int minPing = 200;
 
@@ -35,7 +36,10 @@ public class BlockFlyGhost extends Check implements PostPredictionListener {
 
         // Normal bridging also uses unconfirmed placements.
         // Require sustained support and delayed transactions.
-        if (sustained >= minTicks && player.getTransactionPing() > minPing) {
+        if (sustained >= minTicks && player.getTransactionPing() > minPing
+                && player.getTransactionPing() > 400L && sustained >= 20
+                && System.currentTimeMillis() - lastFlagAt >= 3000L) {
+            lastFlagAt = System.currentTimeMillis();
             flag(V.write(verbose()).sint(sustained).sint(player.getTransactionPing()));
         }
     }

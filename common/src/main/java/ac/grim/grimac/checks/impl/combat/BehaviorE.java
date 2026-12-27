@@ -14,11 +14,13 @@ import com.github.retrooper.packetevents.protocol.player.GameMode;
 import com.github.retrooper.packetevents.protocol.potion.PotionTypes;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity;
 
-@CheckData(name = "BehaviorE", configName = "Behavior", description = "Checks for impossible critical hit fall distance")
+@CheckData(name = "BehaviorE", stableKey = "grim.combat.behavior_e", configName = "Behavior", description = "Checks for impossible critical hit fall distance")
 public class BehaviorE extends Check implements PacketReceiveListener {
 
     private double buffer = 0;
     private double minFallDistance = 0.07;
+    private long lastGroundTime = 0;
+    private boolean wasGrounded = false;
     private boolean playersOnly = true;
     private boolean debug = false;
 
@@ -35,6 +37,17 @@ public class BehaviorE extends Check implements PacketReceiveListener {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
+        if (com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
+            long now = System.currentTimeMillis();
+            if (player.onGround || player.packetStateData.packetPlayerOnGround) {
+                lastGroundTime = now;
+                wasGrounded = true;
+            } else if (wasGrounded) {
+                wasGrounded = false;
+                buffer = 0;
+            }
+            return;
+        }
         if (event.getPacketType() != PacketType.Play.Client.INTERACT_ENTITY) return;
 
         WrapperPlayClientInteractEntity action = new WrapperPlayClientInteractEntity(event);
@@ -66,6 +79,17 @@ public class BehaviorE extends Check implements PacketReceiveListener {
                 || player.uncertaintyHandler.lastFlyingStatusChange.hasOccurredSince(5)
                 || player.gravity < 0.072
                 || System.currentTimeMillis() - player.joinTime < 5000) {
+            buffer = 0;
+            return;
+        }
+
+        if (lastGroundTime > 0L && System.currentTimeMillis() - lastGroundTime <= 400L) {
+            buffer = 0;
+            return;
+        }
+        if (player.uncertaintyHandler != null
+                && (player.uncertaintyHandler.lastFlyingStatusChange.hasOccurredSince(10)
+                || player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10))) {
             buffer = 0;
             return;
         }

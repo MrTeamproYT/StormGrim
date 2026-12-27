@@ -33,9 +33,10 @@ public class CrashG extends BlockPlaceCheck implements PacketReceiveListener, Bl
         if (event.getPacketType() == PacketType.Play.Client.USE_ITEM) {
             WrapperPlayClientUseItem use = new WrapperPlayClientUseItem(event);
             if (use.getSequence() < 0) {
-                flag();
-                event.setCancelled(true);
-                player.onPacketCancel();
+                if (flag() && shouldModifyPackets()) {
+                    event.setCancelled(true);
+                    player.onPacketCancel();
+                }
             }
         }
     }

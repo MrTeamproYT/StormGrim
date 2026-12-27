@@ -36,6 +36,9 @@ public class OffsetHandler extends Check implements PostPredictionListener {
     private double setbackViolationThreshold;
     // Current advantage gained
     private double advantageGained = 0;
+    private double zeroInputFlightAccum;
+    private int zeroInputFlightTicks;
+    private long lastZeroInputFlightFlagAt;
     private static final CompletePredictionEvent.Channel COMPLETE_CHANNEL = GrimAPI.INSTANCE.getEventBus().get(CompletePredictionEvent.class);
 
     public OffsetHandler(GrimPlayer player) {
@@ -99,6 +102,8 @@ public class OffsetHandler extends Check implements PostPredictionListener {
         if (COMPLETE_CHANNEL.fire(player, this, offset)) return;
 
         if ((offset >= threshold || offset >= immediateSetbackThreshold)) {
+            zeroInputFlightAccum = 0;
+            zeroInputFlightTicks = 0;
             advantageGained += offset;
             giveOffsetLenienceNextTick(offset);
 
@@ -111,7 +116,8 @@ public class OffsetHandler extends Check implements PostPredictionListener {
 
                     if ((advantageGained >= maxAdvantage || offset >= immediateSetbackThreshold)
                             && !isNoSetbackPermission()
-                            && violations >= setbackViolationThreshold) {
+                            && violations >= setbackViolationThreshold
+                            && !isViaTranslatedClient()) {
                         player.getSetbackTeleportUtil().executeViolationSetback();
                     }
                 }
@@ -123,6 +129,53 @@ public class OffsetHandler extends Check implements PostPredictionListener {
         }
 
         removeOffsetLenience();
+        checkZeroInputFlight(offset, System.currentTimeMillis());
+    }
+
+    private void checkZeroInputFlight(double offset, long now) {
+        if (!player.supportsEndTickPreVia() || player.uncertaintyHandler == null) return;
+        if (player.packetStateData.knownInput.moving() || player.packetStateData.knownInput.jump()) {
+            zeroInputFlightAccum = 0;
+            zeroInputFlightTicks = 0;
+            return;
+        }
+        if (player.onGround || player.lastOnGround || player.inVehicle() || player.isFlying
+                || player.wasFlying || player.isGliding || player.wasGliding || player.isSwimming
+                || player.isClimbing || player.isInBed || player.wasTouchingWater || player.wasTouchingLava
+                || player.compensatedEntities.self.isDead || player.getSetbackTeleportUtil().blockOffsets
+                || player.packetStateData.lastPacketWasTeleport
+                || player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion()
+                || player.predictedVelocity.isTrident() || player.firstBreadKB != null
+                || player.firstBreadExplosion != null
+                || player.uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(10)
+                || player.uncertaintyHandler.influencedByBouncyBlock()
+                || player.uncertaintyHandler.isSteppingOnSlime || player.uncertaintyHandler.wasSteppingOnSlime
+                || player.uncertaintyHandler.isSteppingOnHoney || player.uncertaintyHandler.isSteppingOnIce
+                || player.uncertaintyHandler.lastGlidingChange.hasOccurredSince(20)
+                || System.currentTimeMillis() - player.joinTime < 8000L) {
+            zeroInputFlightAccum = 0;
+            zeroInputFlightTicks = 0;
+            return;
+        }
+        double horizontal = Math.hypot(player.x - player.lastX, player.z - player.lastZ);
+        if (horizontal < 0.07D || offset >= threshold) {
+            zeroInputFlightAccum = 0;
+            zeroInputFlightTicks = 0;
+            return;
+        }
+        zeroInputFlightAccum += horizontal;
+        zeroInputFlightTicks++;
+        if (zeroInputFlightTicks < 20 || zeroInputFlightAccum < 2.0D
+                || now - lastZeroInputFlightFlagAt < 3000L) return;
+        if (flagAndAlert("zero-input-flight dist=" + String.format(java.util.Locale.ROOT, "%.2f", zeroInputFlightAccum)
+                + " ticks=" + zeroInputFlightTicks + " offset=" + formatOffset(offset))) {
+            lastZeroInputFlightFlagAt = now;
+            zeroInputFlightAccum = 0;
+            zeroInputFlightTicks = 0;
+            if (!isViaTranslatedClient() && !isNoSetbackPermission()) {
+                player.getSetbackTeleportUtil().executeViolationSetback();
+            }
+        }
     }
 
     public static String humanFormattedOffset(double offset) {
@@ -167,6 +220,15 @@ public class OffsetHandler extends Check implements PostPredictionListener {
         setbackViolationThreshold = config.getDoubleElse("Simulation.setback-violation-threshold", 1);
         if (maxAdvantage == -1) maxAdvantage = Double.MAX_VALUE;
         if (immediateSetbackThreshold == -1) immediateSetbackThreshold = Double.MAX_VALUE;
+    }
+
+    private boolean isViaTranslatedClient() {
+        if (!ac.grim.grimac.utils.viaversion.ViaVersionUtil.isAvailable) return false;
+        var connection = player.getViaUserConnection();
+        if (connection == null) return false;
+        int client = connection.getProtocolInfo().protocolVersion().getVersion();
+        int server = connection.getProtocolInfo().serverProtocolVersion().getVersion();
+        return client != server;
     }
 
     public boolean doesOffsetFlag(double offset) {

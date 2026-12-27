@@ -29,6 +29,7 @@ public class CrashA extends Check implements PrePredictionPacketReceiveListener 
     // cause - why the teleport was not accepted - is visible from one arena log. Off by default.
     private boolean debug = false;
     private double jumpBuffer;
+    private long lastJumpAt;
 
     public CrashA(GrimPlayer player) {
         super(player);
@@ -120,6 +121,11 @@ public class CrashA extends Check implements PrePredictionPacketReceiveListener 
             // NEW setback only when one isn't already pending (don't spam). A cooperative player mid-setback is
             // caught on the destination gate above, not here, so cancelling during a pending setback only hits
             // the flooder - the setback is itself a server teleport, so the next honest packet lands on it.
+            long now = System.currentTimeMillis();
+            if (lastJumpAt > 0L && now - lastJumpAt > 400L) {
+                jumpBuffer = Math.max(0.0D, jumpBuffer - 1.0D);
+            }
+            lastJumpAt = now;
             jumpBuffer += 1.0;
             if (jumpBuffer >= 3.0) {
                 if (flagAndAlert(String.format(java.util.Locale.ROOT,
@@ -134,10 +140,13 @@ public class CrashA extends Check implements PrePredictionPacketReceiveListener 
             }
             event.setCancelled(true);
             player.onPacketCancel();
+            lastWire = clamped;
             return;
         }
 
-        jumpBuffer = Math.max(0.0D, jumpBuffer - 0.1D);
-        lastWire = clamped;
+        long now = System.currentTimeMillis();
+        if (lastJumpAt > 0L && now - lastJumpAt > 400L) {
+            jumpBuffer = Math.max(0.0D, jumpBuffer - 1.0D);
+        }
     }
 }

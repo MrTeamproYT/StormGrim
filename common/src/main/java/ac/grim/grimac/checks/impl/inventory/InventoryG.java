@@ -22,7 +22,7 @@ public class InventoryG extends InventoryCheck {
     public void onPacketReceive(PacketReceiveEvent event) {
         if (player.packetStateData.lastPacketWasTeleport) return;
         boolean ignoreClose = event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW
-                && (isSyntheticClose() || closeTransaction != NONE || closePacketsToSkip > 0);
+                && (isSyntheticClose() || activeCloseTransaction() != NONE || closePacketsToSkip() > 0);
         super.onPacketReceive(event);
         if (ignoreClose) return;
 

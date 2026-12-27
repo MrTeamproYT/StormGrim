@@ -16,14 +16,15 @@ import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 public class PunishmentManager implements ConfigReloadable {
     private static final CommandExecuteEvent.Channel COMMAND_CHANNEL = GrimAPI.INSTANCE.getEventBus().get(CommandExecuteEvent.class);
     private final GrimPlayer player;
-    private final List<PunishGroup> groups = new ArrayList<>();
-    private final Map<String, Long> lastAlertAt = new HashMap<>();
+    private final List<PunishGroup> groups = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final Map<String, Long> lastAlertAt = new ConcurrentHashMap<>();
     private long aimPunishUntil;
     private long lastAimPunish;
     private long attackBlockedUntil;
@@ -241,10 +242,10 @@ public class PunishmentManager implements ConfigReloadable {
                                     if (last != null && now - last < 1500) {
                                         continue;
                                     }
-                                    lastAlertAt.put(dedupeKey, now);
                                     if (lastAlertAt.size() > 64) {
                                         lastAlertAt.entrySet().removeIf(e -> now - e.getValue() > 5000);
                                     }
+                                    lastAlertAt.put(dedupeKey, now);
                                     sentDebug = true;
                                     Component message = MessageUtil.miniMessage(cmd);
                                     if (testMode) { // secret test mode

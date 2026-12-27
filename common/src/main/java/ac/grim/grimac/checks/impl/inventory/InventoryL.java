@@ -42,7 +42,7 @@ public class InventoryL extends InventoryCheck {
             buffer = Math.max(0, buffer - 0.05);
             return;
         }
-        if (closeTransaction != NONE) return;
+        if (activeCloseTransaction() != NONE) return;
         if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.isInBed || player.compensatedEntities.self.isDead) return;
         if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().blockOffsets) return;

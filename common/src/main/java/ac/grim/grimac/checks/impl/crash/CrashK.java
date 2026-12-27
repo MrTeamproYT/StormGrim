@@ -22,6 +22,11 @@ public class CrashK extends Check implements PacketReceiveListener, PacketSendLi
 
     @Override
     public void onPacketSend(PacketSendEvent event) {
+        if (event.getPacketType() == PacketType.Play.Server.CLOSE_WINDOW
+                || event.getPacketType() == PacketType.Play.Server.OPEN_WINDOW) {
+            offerCount = -1;
+            return;
+        }
         if (event.getPacketType() != PacketType.Play.Server.MERCHANT_OFFERS) return;
         WrapperPlayServerMerchantOffers offers = new WrapperPlayServerMerchantOffers(event);
         if (offers.getMerchantOffers() == null) {

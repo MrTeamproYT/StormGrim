@@ -38,6 +38,10 @@ public final class InventorySessionTracker {
             return;
         }
         if (open) {
+            if (lastCloseAt > 0L && now - lastCloseAt > 1500L) {
+                startEpisode(now);
+                return;
+            }
             lastOpenAt = now;
             return;
         }

@@ -79,7 +79,7 @@ public class AutoTotemA extends Check implements PacketReceiveListener, PacketSe
         if (totemPopTransaction > player.lastTransactionReceived.get()) return;
 
         long delta = System.currentTimeMillis() - totemPopTime;
-        long latencyCompensation = Math.min(delta, Math.max(0, player.getTransactionPing()));
+        long latencyCompensation = Math.min(delta, Math.max(0L, player.getTransactionPing() / 2L));
         long adjustedDelta = delta - latencyCompensation;
 
         if (debug) {

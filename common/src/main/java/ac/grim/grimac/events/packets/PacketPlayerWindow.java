@@ -21,7 +21,7 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerOp
 public class PacketPlayerWindow extends PacketListenerAbstract {
 
     public PacketPlayerWindow() {
-        super(PacketListenerPriority.LOWEST);
+        super(PacketListenerPriority.LOW);
     }
 
     @Override
@@ -113,7 +113,7 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
             }
         }
 
-        if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
+        if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW && !event.isCancelled()) {
             GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
             if (player == null) return;
 
@@ -126,6 +126,10 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
 
             if (id != 0 && player.inventory.claimClientClose(id)) {
                 handleClientClaimedContainerClose(player, id);
+                return;
+            }
+
+            if (id != 0) {
                 return;
             }
 
@@ -262,7 +266,8 @@ public class PacketPlayerWindow extends PacketListenerAbstract {
 
         if (player.getClientVersion().isOlderThanOrEquals(ClientVersion.V_1_12_1) &&
                 player.pointThreeEstimator.isNearNetherPortal) {
-            PacketEntitySelf playerEntity = player.compensatedEntities.self;
+            PacketEntitySelf playerEntity = player.compensatedEntities == null ? null : player.compensatedEntities.self;
+            if (playerEntity == null) return false;
 
             return !playerEntity.inVehicle() && playerEntity.passengers.isEmpty();
         }

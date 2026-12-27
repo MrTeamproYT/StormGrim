@@ -192,6 +192,9 @@ public class GrimPlayer implements GrimUser {
     public boolean wasGliding;
     public volatile long elytraBlockedUntil;
     public volatile long inventoryInteractionBlockedUntil;
+    public volatile long inventoryCloseTransaction = Long.MAX_VALUE;
+    public volatile long inventoryCloseTransactionSentAt;
+    public volatile int inventoryClosePacketsToSkip;
     public volatile long inventoryMovementBlockedUntil;
     public long inventoryBlockMs = 2000L;
     public long lastItemReleaseTimestamp = -1L;
@@ -658,6 +661,24 @@ public class GrimPlayer implements GrimUser {
     public final double[][] possibleEyeHeights = new double[3][];
     public final @NotNull Queue<@NotNull BlockPlaceSnapshot> placeUseItemPackets = new LinkedBlockingQueue<>();
     public final @NotNull Queue<@NotNull BlockBreak> queuedBreaks = new LinkedBlockingQueue<>();
+    public static final int MAX_QUEUED_BLOCK_ACTIONS = 128;
+
+    /** Bounded queueing: a flood of place/use packets without flying must not grow without limit. */
+    public boolean queuePlace(BlockPlaceSnapshot snapshot) {
+        if (placeUseItemPackets.size() >= MAX_QUEUED_BLOCK_ACTIONS) {
+            onPacketCancel();
+            return false;
+        }
+        return placeUseItemPackets.add(snapshot);
+    }
+
+    public boolean queueBreak(BlockBreak blockBreak) {
+        if (queuedBreaks.size() >= MAX_QUEUED_BLOCK_ACTIONS) {
+            onPacketCancel();
+            return false;
+        }
+        return queuedBreaks.add(blockBreak);
+    }
     public final @NotNull PlayerBlockHistory blockHistory = new PlayerBlockHistory();
     public final @NotNull ArrayDeque<@NotNull RotationData> pendingRotations = new ArrayDeque<>();
     public final @NotNull CompensatedCameraEntity cameraEntity;
@@ -1033,7 +1054,6 @@ public class GrimPlayer implements GrimUser {
             lastFlagDropAt = now;
             dropHeldItemInLookDirection(flagDropVelocity);
         }
-        ac.grim.grimac.ml.MlManager.INSTANCE.onFlag(this, check);
         lastFlagTime = now;
         synchronized (holoFlags) {
             holoFlags.addLast(now);

@@ -87,6 +87,10 @@ public class AutoTotemB extends Check implements PacketReceiveListener, PacketSe
         long delta = System.currentTimeMillis() - totemPopTime;
         totemPopTransaction = -1;
         totemPopTime = 0;
+        // Grim #3026: the client cannot react before receiving the pop, which takes ~RTT/2.
+        // Without this, a steady 250+ms ping produces a low-SD 300ms mean and drops legit totems.
+        long ping = Math.max(0L, player.getTransactionPing());
+        delta = Math.max(0L, delta - ping / 2L);
 
         if (delta > 5000) {
             intervals.clear();
@@ -114,14 +118,13 @@ public class AutoTotemB extends Check implements PacketReceiveListener, PacketSe
         if (sd < maxSD && mean < maxMean) {
             if (++buffer > 0) {
                 if (flagAndAlert("sd=" + String.format("%.1f", sd) + "ms mean=" + String.format("%.0f", mean) + "ms")) {
-                    player.blockInventoryInteractions();
-                    player.dropTotemsFromHands();
                     if (shouldModifyPackets()) {
                         event.setCancelled(true);
                         player.onPacketCancel();
                         player.inventory.needResend = true;
+                        player.blockInventoryInteractions();
+                        player.dropTotemsFromHands();
                     }
-                    player.blockInventoryInteractions();
                 }
             }
         } else {

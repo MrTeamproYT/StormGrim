@@ -39,6 +39,11 @@ public class InventoryI extends InventoryCheck implements PostPredictionListener
                 lastOffhandSwapAt = System.currentTimeMillis();
             }
         }
+        if (!player.inventoryContextActive() && !player.hasInventoryOpen) {
+            clientInventoryOpen = false;
+            buffer = 0;
+            wasInventoryOpen = false;
+        }
         if (event.getPacketType() == PacketType.Play.Client.CLIENT_STATUS) {
             WrapperPlayClientClientStatus status = new WrapperPlayClientClientStatus(event);
             if (status.getAction() == WrapperPlayClientClientStatus.Action.OPEN_INVENTORY_ACHIEVEMENT) {
@@ -100,12 +105,11 @@ public class InventoryI extends InventoryCheck implements PostPredictionListener
 
         if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
             WrapperPlayClientCloseWindow close = new WrapperPlayClientCloseWindow(event);
-
-
-
             if (isSyntheticClose() || !isRealClose(close.getWindowId())) return;
             if (player.inventory.isPlayerInventoryWindow(close.getWindowId())) {
                 clientInventoryOpen = false;
+                buffer = 0;
+                wasInventoryOpen = false;
             }
         }
     }
@@ -116,7 +120,9 @@ public class InventoryI extends InventoryCheck implements PostPredictionListener
 
         long now = System.currentTimeMillis();
         if (!clientInventoryOpen || inventoryClosePending()
-                || player.inventory.openWindowID != 0 || player.inventory.serverOpenWindowID != 0) {
+                || player.inventory.openWindowID != 0 || player.inventory.serverOpenWindowID != 0
+                || !player.hasInventoryOpen) {
+            clientInventoryOpen = false;
             wasInventoryOpen = false;
             buffer = Math.max(0, buffer - (player.recentInventoryClick(150L) ? 0.05 : 0.25));
             reward();

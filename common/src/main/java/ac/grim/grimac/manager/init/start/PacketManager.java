@@ -26,8 +26,10 @@ public class PacketManager implements StartableInitable {
         PacketEvents.getAPI().getEventManager().registerListener(new PacketServerTeleport());
         PacketEvents.getAPI().getEventManager().registerListener(new PacketPlayerCooldown());
         PacketEvents.getAPI().getEventManager().registerListener(new PacketPlayerRespawn());
-        PacketEvents.getAPI().getEventManager().registerListener(new MlPacketListener());
         PacketEvents.getAPI().getEventManager().registerListener(new PacketPlayerWindow());
+        PacketEvents.getAPI().getEventManager().registerListener(new DetectionsMenuListener());
+        PacketEvents.getAPI().getEventManager().registerListener(new EffectPunishListener());
+        PacketEvents.getAPI().getEventManager().registerListener(new HoloStackListener());
         PacketEvents.getAPI().getEventManager().registerListener(new PacketInventoryLogger());
         PacketEvents.getAPI().getEventManager().registerListener(new PacketPlayerTick());
         PacketEvents.getAPI().getEventManager().registerListener(new PreViaCheckManagerListener());

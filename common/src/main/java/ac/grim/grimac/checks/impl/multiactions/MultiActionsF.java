@@ -27,7 +27,7 @@ public class MultiActionsF extends BlockPlaceCheck implements PacketReceiveListe
     private static final int ACTION_ENTITY = 1;
     private static final int ACTION_DIG = 2;
 
-    private final List<FlagData> flags = new ArrayList<>();
+    private final List<FlagData> flags = java.util.Collections.synchronizedList(new ArrayList<>());
     private boolean entity, block;
 
     public MultiActionsF(GrimPlayer player) {
@@ -96,12 +96,19 @@ public class MultiActionsF extends BlockPlaceCheck implements PacketReceiveListe
         if (!player.canSkipTicks()) return;
 
         if (player.isTickingReliablyFor(3)) {
-            for (FlagData data : flags) {
+            List<FlagData> snapshot;
+            synchronized (flags) {
+                snapshot = new ArrayList<>(flags);
+                flags.clear();
+            }
+            for (FlagData data : snapshot) {
                 flag(writeAction(data.action()));
             }
         }
 
-        flags.clear();
+        synchronized (flags) {
+            flags.clear();
+        }
     }
 
     private record FlagData(int action) {}

@@ -24,10 +24,11 @@ public class CrashE extends Check implements PacketReceiveListener {
             int viewDistance = wrapper.getViewDistance();
             // Vanilla clamps to 2..32. Values outside this range are invalid and can stress server logic.
             if (viewDistance < 2 || viewDistance > 32) {
-                flagAndAlert(V.write(verbose()).sint(viewDistance));
-                wrapper.setViewDistance(Math.max(2, Math.min(32, viewDistance)));
-                event.setCancelled(true);
-                player.onPacketCancel();
+                if (flagAndAlert(V.write(verbose()).sint(viewDistance)) && shouldModifyPackets()) {
+                    wrapper.setViewDistance(Math.max(2, Math.min(32, viewDistance)));
+                    event.setCancelled(true);
+                    player.onPacketCancel();
+                }
             }
         }
     }

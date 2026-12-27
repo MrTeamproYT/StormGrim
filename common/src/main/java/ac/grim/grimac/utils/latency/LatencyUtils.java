@@ -9,12 +9,11 @@ import ac.grim.grimac.utils.common.arguments.CommonGrimArguments;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 
 public class LatencyUtils {
     private final ArrayDeque<TransactionTask> transactionMap = new ArrayDeque<>();
     private final GrimPlayer player;
-
-    private final ArrayList<Runnable> tasksToRun = new ArrayList<>();
 
     public LatencyUtils(GrimPlayer player) {
         this.player = player;
@@ -29,23 +28,22 @@ public class LatencyUtils {
     }
 
     public void addRealTimeTask(int transaction, boolean async, Runnable runnable) {
-        if (player.lastTransactionReceived.get() >= transaction) {
-            if (async) {
-                player.runSafely(runnable);
-            } else {
-                runnable.run();
-            }
-            return;
-        }
         synchronized (transactionMap) {
+            if (player.lastTransactionReceived.get() >= transaction) {
+                if (async) {
+                    player.runSafely(runnable);
+                } else {
+                    runnable.run();
+                }
+                return;
+            }
             transactionMap.add(new TransactionTask(transaction, runnable));
         }
     }
 
     public void handleNettySyncTransaction(int transaction) {
+        List<Runnable> toRun = new ArrayList<>();
         synchronized (transactionMap) {
-            tasksToRun.clear();
-
             Iterator<TransactionTask> iterator = transactionMap.iterator();
             while (iterator.hasNext()) {
                 TransactionTask task = iterator.next();
@@ -56,18 +54,19 @@ public class LatencyUtils {
                 if (transaction == task.transactionId - 1)
                     continue;
 
-                tasksToRun.add(task.runnable);
+                toRun.add(task.runnable);
                 iterator.remove();
             }
+        }
 
-            for (Runnable runnable : tasksToRun) {
-                try {
-                    runnable.run();
-                } catch (Exception e) {
-                    LogUtil.error("An error has occurred when running transactions for player: " + player.user.getName(), e);
-                    if (CommonGrimArguments.KICK_ON_TRANSACTION_ERRORS.value()) {
-                        player.disconnect(MessageUtil.miniMessage(MessageUtil.replacePlaceholders(player, GrimAPI.INSTANCE.getConfigManager().getDisconnectPacketError())));
-                    }
+        // Run outside the lock so nested addRealTimeTask calls cannot lose or double-execute tasks.
+        for (Runnable runnable : toRun) {
+            try {
+                runnable.run();
+            } catch (Exception e) {
+                LogUtil.error("An error has occurred when running transactions for player: " + player.user.getName(), e);
+                if (CommonGrimArguments.KICK_ON_TRANSACTION_ERRORS.value()) {
+                    player.disconnect(MessageUtil.miniMessage(MessageUtil.replacePlaceholders(player, GrimAPI.INSTANCE.getConfigManager().getDisconnectPacketError())));
                 }
             }
         }

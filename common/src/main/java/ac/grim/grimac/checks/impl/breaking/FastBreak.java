@@ -47,6 +47,7 @@ public class FastBreak extends Check implements BlockBreakListener, PacketReceiv
     // The maximum amount of damage the player deals to the block
     //
     double maximumBlockDamage = 0;
+    private int damageSlot = -1;
     // The last time a finish digging packet was sent, to enforce 0.3-second delay after non-instabreak
     long lastFinishBreak = 0;
     // The time the player started to break the block, to know how long the player waited until they finished breaking the block
@@ -133,7 +134,15 @@ public class FastBreak extends Check implements BlockBreakListener, PacketReceiv
         // listen for flying packets because some block breaks can happen before the next animation (somehow???), causing onGround desync
         boolean flying = WrapperPlayClientPlayerFlying.isFlying(event.getPacketType());
         if ((flying || player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_9) && isAnimation(event.getPacketType())) && targetBlockPosition != null) {
-            maximumBlockDamage = Math.max(maximumBlockDamage, BlockBreakSpeed.getBlockDamage(player, player.compensatedWorld.getBlock(targetBlockPosition)));
+            int slot = player.packetStateData.lastSlotSelected;
+            double damage = BlockBreakSpeed.getBlockDamage(player, player.compensatedWorld.getBlock(targetBlockPosition));
+            // Grim b760568: don't keep an inflated maximum from a previous tool after a slot switch.
+            if (slot != damageSlot) {
+                damageSlot = slot;
+                maximumBlockDamage = damage;
+            } else {
+                maximumBlockDamage = Math.max(maximumBlockDamage, damage);
+            }
         }
     }
 

@@ -16,8 +16,11 @@ repositories {
         mavenContent { snapshotsOnly() }
     }
     val grimLegacySnapshots = maven("https://repo.grim.ac/snapshots")
+    val codeMcSnapshots = maven("https://repo.codemc.io/repository/maven-snapshots/") {
+        mavenContent { snapshotsOnly() }
+    }
     exclusiveContent {
-        forRepositories(*listOfNotNull(localOverride, grimPublicReleases, grimPublicSnapshots, grimLegacySnapshots).toTypedArray())
+        forRepositories(*listOfNotNull(localOverride, grimPublicReleases, grimPublicSnapshots, grimLegacySnapshots, codeMcSnapshots).toTypedArray())
         filter {
             includeGroup("ac.grim.grimac")
             includeGroup("com.github.retrooper")

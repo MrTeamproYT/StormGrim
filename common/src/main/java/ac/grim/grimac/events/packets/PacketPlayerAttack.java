@@ -89,7 +89,6 @@ public class PacketPlayerAttack extends PacketListenerAbstract {
     private static void onAttack(@NotNull PacketReceiveEvent event, @NotNull GrimPlayer player, int entityId) {
         // Aim checks need attack intent even on invalid targets, so set time pre-validity
         player.lastAttackTime = System.currentTimeMillis();
-        ac.grim.grimac.ml.MlManager.INSTANCE.onAttack(player, entityId);
 
         TriggerH bait = player.checkManager.get(TriggerH.class);
         if (bait != null && bait.handleBaitAttack(entityId)) {

@@ -1,8 +1,26 @@
+# StormGrim /grim holo configuration
 enabled: true
 update-ticks: 1
 height-offset: 2.35
-windows-ms: 600000
+line-spacing: 0.28
+window-ms: 600000
 recent-flag-ms: 5000
 orange-flags: 3
 red-flags: 8
-show-prefix: "AVG "
+# Placeholders: {player} %player% {aim} %aim% {move} %move%
+# {aim_color} %aim_color% {move_color} %move_color% {bar} %bar%
+# {checks} %checks% {color} %color% {anim} %anim%
+line-player: "&c&l{player}"
+line-aim: "&7Aim: &f{aim}% &8| &7Move: &f{move}%"
+line-checks: "&8Top: &7{checks}"
+show-checks: false
+max-checks: 3
+aim-scale: 22
+move-scale: 22
+color-yellow: 35
+color-red: 70
+bar-full: "█"
+bar-empty: "░"
+bar-size: 10
+stack-above-others: true
+extra-above-others: 0.6

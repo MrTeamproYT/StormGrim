@@ -1,7 +1,6 @@
 package ac.grim.grimac.manager;
 
 import ac.grim.grimac.GrimAPI;
-import ac.grim.grimac.ml.MlManager;
 import ac.grim.grimac.player.GrimPlayer;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
@@ -41,12 +40,32 @@ public class HoloManager {
     private volatile long recentFlagMs = 5000L;
     private volatile int orangeFlags = 3;
     private volatile int redFlags = 8;
-    private volatile String prefix = "AVG ";
-    private volatile String mlPrefix = "AVG ML ";
-    private volatile int teammateLines = 3;
-    private volatile String lineAvg = "{anim}{prefix}&f{avg}% {bar}";
-    private volatile String lineMl = "&b◆ &7ML: &f{ml}%";
-    private volatile String lineTeammate = "&8• &7{name} &f{chance}%";
+    private volatile String linePlayer = "&c&l{player}";
+    private volatile String lineAim = "&7Aim: &f{aim}% &8| &7Move: &f{move}%";
+    private volatile String lineChecks = "&8Top: &7{checks}";
+    private volatile boolean showChecks = false;
+    private volatile int maxChecks = 3;
+    private volatile int aimScale = 22;
+    private volatile int moveScale = 22;
+    private volatile int colorYellow = 35;
+    private volatile int colorRed = 70;
+    private volatile String barFull = "█";
+    private volatile String barEmpty = "░";
+    private volatile int barSize = 10;
+    private volatile boolean stackAboveOthers = true;
+    private volatile double extraAboveOthers = 0.6;
+    private final Map<UUID, Map<UUID, Double>> otherHoloTop = new ConcurrentHashMap<>();
+
+    public void noteOtherHolo(UUID viewer, UUID target, double y) {
+        if (!stackAboveOthers || viewer == null || target == null) return;
+        otherHoloTop.computeIfAbsent(viewer, k -> new ConcurrentHashMap<>())
+                .merge(target, y, Math::max);
+    }
+
+    public void forgetOtherHolo(UUID viewer, UUID target) {
+        Map<UUID, Double> m = otherHoloTop.get(viewer);
+        if (m != null) m.remove(target);
+    }
 
     public boolean toggle(UUID viewer) {
         loadConfigIfNeeded();
@@ -123,8 +142,11 @@ public class HoloManager {
 
     public void onQuit(UUID uuid) {
         disable(uuid);
+        otherHoloTop.remove(uuid);
         for (Map.Entry<UUID, ViewerState> entry : viewers.entrySet()) {
             remove(entry.getKey(), entry.getValue(), uuid);
+            Map<UUID, Double> m = otherHoloTop.get(entry.getKey());
+            if (m != null) m.remove(uuid);
         }
     }
 
@@ -141,10 +163,18 @@ public class HoloManager {
             }
             entityIds.subList(lines.size(), entityIds.size()).clear();
         }
+        double baseY = heightOffset;
+        if (stackAboveOthers) {
+            Map<UUID, Double> other = otherHoloTop.get(viewer.getUniqueId());
+            Double top = other == null ? null : other.get(target.getUniqueId());
+            if (top != null && top > target.y + 0.5) {
+                baseY = Math.max(baseY, (top - target.y) + extraAboveOthers);
+            }
+        }
         for (int i = 0; i < lines.size(); i++) {
             int id = entityIds.get(i);
             double x = target.x;
-            double y = target.y + heightOffset - i * lineSpacing;
+            double y = target.y + baseY - i * lineSpacing;
             double z = target.z;
             if (i >= existing) {
                 spawn(viewer, id, x, y, z, lines.get(i));
@@ -175,34 +205,81 @@ public class HoloManager {
             anim = "";
         }
         List<String> lines = new ArrayList<>();
-        double avg = target.getAverageViolationForHolo();
-        int avgPercent = (int) Math.max(0, Math.min(100, Math.round(avg)));
-        String avgColor = avgPercent >= 70 ? "\u00A7c" : avgPercent >= 35 ? "\u00A7e" : "\u00A7a";
-        double ml = MlManager.INSTANCE.averageScore(target.getUniqueId());
-        String mlColor = ml >= 70.0 ? "\u00A7c" : ml >= 40.0 ? "\u00A7e" : "\u00A7a";
-        String bar = avgBar(avgPercent, now);
-        String mlText = MlManager.percent(ml);
-        lines.add(colorize(formatLine(lineAvg, color, anim, avgColor, avgPercent, bar, mlColor, mlText, "", "")));
-        lines.add(colorize(formatLine(lineMl, color, anim, avgColor, avgPercent, bar, mlColor, mlText, "", "")));
-        for (MlManager.Teammate teammate : MlManager.INSTANCE.teammates(target.getUniqueId(), teammateLines)) {
-            lines.add(colorize(formatLine(lineTeammate, color, anim, avgColor, avgPercent, bar, mlColor, mlText, teammate.name(), MlManager.percent(teammate.confidence()))));
-        }
+        double[] scores = categoryScores(target);
+        int aimPercent = (int) Math.max(0, Math.min(100, Math.round(scores[0])));
+        int movePercent = (int) Math.max(0, Math.min(100, Math.round(scores[1])));
+        int total = Math.max(aimPercent, movePercent);
+        String aimColor = aimPercent >= colorRed ? "\u00A7c" : aimPercent >= colorYellow ? "\u00A7e" : "\u00A7a";
+        String moveColor = movePercent >= colorRed ? "\u00A7c" : movePercent >= colorYellow ? "\u00A7e" : "\u00A7a";
+        String bar = bar(total);
+        String name = target == null ? "Unknown" : String.valueOf(target.user.getName());
+        String checks = topChecks(target);
+
+        if (!linePlayer.isBlank()) lines.add(colorize(replace(linePlayer, name, aimPercent, movePercent, aimColor, moveColor, bar, checks, color, anim)));
+        if (!lineAim.isBlank()) lines.add(colorize(replace(lineAim, name, aimPercent, movePercent, aimColor, moveColor, bar, checks, color, anim)));
+        if (showChecks && !checks.isBlank() && !lineChecks.isBlank())
+            lines.add(colorize(replace(lineChecks, name, aimPercent, movePercent, aimColor, moveColor, bar, checks, color, anim)));
         return lines;
     }
 
-    private String formatLine(String template, String color, String anim, String avgColor, int avgPercent, String bar, String mlColor, String ml, String teammate, String chance) {
-        String t = template == null ? "" : template;
-        return t.replace("{anim}", anim)
-                .replace("{prefix}", prefix)
-                .replace("{ml-prefix}", mlPrefix)
-                .replace("{avg_color}", avgColor)
-                .replace("{avg}", String.valueOf(avgPercent))
-                .replace("{bar}", bar)
-                .replace("{ml_color}", mlColor)
-                .replace("{ml}", ml)
-                .replace("{name}", teammate == null ? "" : teammate)
-                .replace("{chance}", chance == null ? "" : chance)
-                .replace("{color}", color);
+    private static String replace(String template, String name, int aim, int move,
+                                  String aimColor, String moveColor, String bar, String checks,
+                                  String color, String anim) {
+        if (template == null) return "";
+        return template.replace("{player}", name).replace("%player%", name)
+                .replace("{aim}", String.valueOf(aim)).replace("%aim%", String.valueOf(aim))
+                .replace("{move}", String.valueOf(move)).replace("%move%", String.valueOf(move))
+                .replace("{aim_color}", aimColor).replace("%aim_color%", aimColor)
+                .replace("{move_color}", moveColor).replace("%move_color%", moveColor)
+                .replace("{bar}", bar).replace("%bar%", bar)
+                .replace("{checks}", checks).replace("%checks%", checks)
+                .replace("{color}", color).replace("%color%", color)
+                .replace("{anim}", anim).replace("%anim%", anim);
+    }
+
+    private String bar(int percent) {
+        int filled = (int) Math.round(percent / 100.0 * barSize);
+        StringBuilder sb = new StringBuilder("&8[");
+        String c = percent >= colorRed ? "&c" : percent >= colorYellow ? "&e" : "&a";
+        for (int i = 0; i < barSize; i++) sb.append(i < filled ? c + barFull : "&8" + barEmpty);
+        return sb.append("&8]").toString();
+    }
+
+    private String topChecks(GrimPlayer target) {
+        if (target == null || target.checkManager == null || target.checkManager.checks == null) return "";
+        List<String> found = new ArrayList<>();
+        for (ac.grim.grimac.api.AbstractCheck value : target.checkManager.checks) {
+            if (!(value instanceof ac.grim.grimac.checks.Check check)) continue;
+            double vl = check.getViolations();
+            if (vl > 0) found.add(check.getCheckName() + "&8(&c" + (int) vl + "&8)");
+        }
+        found.sort(String::compareToIgnoreCase);
+        return String.join("&7, ", found.subList(0, Math.min(maxChecks, found.size())));
+    }
+
+    private double[] categoryScores(GrimPlayer target) {
+        double aim = 0.0, move = 0.0;
+        if (target != null && target.checkManager != null && target.checkManager.checks != null) {
+            for (ac.grim.grimac.api.AbstractCheck value : target.checkManager.checks) {
+                if (!(value instanceof ac.grim.grimac.checks.Check check)) continue;
+                double vl = check.getViolations();
+                if (vl <= 0) continue;
+                String n = check.getCheckName();
+                if (n.startsWith("Aim") || n.startsWith("Aura") || n.startsWith("Trigger")
+                        || n.startsWith("Hitboxes") || n.startsWith("Reach") || n.startsWith("Behavior")
+                        || n.startsWith("AutoClicker") || n.startsWith("AutoCrystal")) {
+                    aim += vl;
+                } else if (n.startsWith("Simulation") || n.startsWith("WebSimulation")
+                        || n.startsWith("NoSlow") || n.startsWith("Timer") || n.startsWith("Speed")
+                        || n.startsWith("Flight") || n.startsWith("AirStuck") || n.startsWith("LagAbuse")
+                        || n.startsWith("NoFall") || n.startsWith("Phase") || n.startsWith("Sprint")
+                        || n.startsWith("Elytra") || n.startsWith("Strafe") || n.startsWith("Vehicle")) {
+                    move += vl;
+                }
+            }
+        }
+        return new double[]{100.0 * (1.0 - Math.exp(-aim / Math.max(1.0, aimScale))),
+                100.0 * (1.0 - Math.exp(-move / Math.max(1.0, moveScale)))};
     }
 
     private String colorize(String text) {
@@ -302,6 +379,7 @@ public class HoloManager {
                 try {
                     file.getParentFile().mkdirs();
                     Files.write(file.toPath(), java.util.Arrays.asList(
+                            "# StormGrim /grim holo configuration",
                             "enabled: true",
                             "update-ticks: 1",
                             "height-offset: 2.35",
@@ -310,12 +388,23 @@ public class HoloManager {
                             "recent-flag-ms: 5000",
                             "orange-flags: 3",
                             "red-flags: 8",
-                            "show-prefix: \"AVG \"",
-                            "ml-prefix: \"AVG ML \"",
-                            "teammate-lines: 3",
-                            "line-avg: \"{anim}{prefix}&f{avg}% {bar}\"",
-                            "line-ml: \"&b◆ &7ML: &f{ml}%\"",
-                            "line-teammate: \"&8• &7{name} &f{chance}%\""
+                            "# Placeholders: {player} %player% {aim} %aim% {move} %move%",
+                            "# {aim_color} %aim_color% {move_color} %move_color% {bar} %bar%",
+                            "# {checks} %checks% {color} %color% {anim} %anim%",
+                            "line-player: \"&c&l{player}\"",
+                            "line-aim: \"&7Aim: &f{aim}% &8| &7Move: &f{move}%\"",
+                            "line-checks: \"&8Top: &7{checks}\"",
+                            "show-checks: false",
+                            "max-checks: 3",
+                            "aim-scale: 22",
+                            "move-scale: 22",
+                            "color-yellow: 35",
+                            "color-red: 70",
+                            "bar-full: \"█\"",
+                            "bar-empty: \"░\"",
+                            "bar-size: 10",
+                            "stack-above-others: true",
+                            "extra-above-others: 0.6"
                     ), StandardCharsets.UTF_8);
                 } catch (Exception ignored) {
                     return;
@@ -340,12 +429,20 @@ public class HoloManager {
                     case "recent-flag-ms" -> recentFlagMs = Math.max(0L, Long.parseLong(value));
                     case "orange-flags" -> orangeFlags = Math.max(0, Integer.parseInt(value));
                     case "red-flags" -> redFlags = Math.max(0, Integer.parseInt(value));
-                    case "show-prefix" -> prefix = value;
-                    case "ml-prefix" -> mlPrefix = value;
-                    case "teammate-lines" -> teammateLines = Math.max(0, Math.min(10, Integer.parseInt(value)));
-                    case "line-avg" -> lineAvg = value;
-                    case "line-ml" -> lineMl = value;
-                    case "line-teammate" -> lineTeammate = value;
+                    case "line-player" -> linePlayer = value;
+                    case "line-aim" -> lineAim = value;
+                    case "line-checks" -> lineChecks = value;
+                    case "show-checks" -> showChecks = Boolean.parseBoolean(value);
+                    case "max-checks" -> maxChecks = Math.max(0, Integer.parseInt(value));
+                    case "aim-scale" -> aimScale = Math.max(1, Integer.parseInt(value));
+                    case "move-scale" -> moveScale = Math.max(1, Integer.parseInt(value));
+                    case "color-yellow" -> colorYellow = Math.max(0, Math.min(100, Integer.parseInt(value)));
+                    case "color-red" -> colorRed = Math.max(0, Math.min(100, Integer.parseInt(value)));
+                    case "bar-full" -> barFull = value;
+                    case "bar-empty" -> barEmpty = value;
+                    case "bar-size" -> barSize = Math.max(1, Math.min(40, Integer.parseInt(value)));
+                    case "stack-above-others" -> stackAboveOthers = Boolean.parseBoolean(value);
+                    case "extra-above-others" -> extraAboveOthers = Math.max(0.1, Double.parseDouble(value));
                     default -> {
                     }
                 }

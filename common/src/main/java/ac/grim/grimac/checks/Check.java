@@ -31,6 +31,7 @@ public class Check extends GrimProcessor implements AbstractCheck {
     private static final ThreadLocal<VerboseBuf> VERBOSE = ThreadLocal.withInitial(VerboseBuf::new);
 
     // violations
+    private static final long VIOLATION_DECAY_AFTER_MS = 300_000L;
     public volatile double violations;
     private volatile long lastViolationTime;
     private final VerboseBuf verbose = VERBOSE.get();
@@ -162,11 +163,18 @@ public class Check extends GrimProcessor implements AbstractCheck {
     private boolean recordFlag(@NotNull Supplier<String> verbose) {
         if (!configEnabled || player.disableGrim || (experimental && !player.isExperimentalChecks() && !experimentalOverride) || exemptPermission)
             return false; // Avoid calling event if disabled
+        LagWaveGuard.INSTANCE.onFlag(player.getUniqueId()); // diagnostic only, never suppresses
 
         if (FLAG_CHANNEL.fire(player, this, verbose)) return false;
 
         player.punishmentManager.handleViolation(this);
-        lastViolationTime = System.currentTimeMillis();
+        long now = System.currentTimeMillis();
+        synchronized (this) {
+            if (lastViolationTime > 0L && now - lastViolationTime > VIOLATION_DECAY_AFTER_MS) {
+                violations = 0;
+            }
+            lastViolationTime = now;
+        }
         player.onFlag(this);
         onFlag();
         violations++;
@@ -179,6 +187,7 @@ public class Check extends GrimProcessor implements AbstractCheck {
     private boolean recordFlag(@NotNull BinaryVerbose verbose) {
         if (!configEnabled || player.disableGrim || (experimental && !player.isExperimentalChecks() && !experimentalOverride) || exemptPermission)
             return false; // Avoid calling event if disabled
+        LagWaveGuard.INSTANCE.onFlag(player.getUniqueId()); // diagnostic only, never suppresses
 
         Supplier<String> rendered = verbose.rendered();
         byte[] verboseData = verbose.data();
@@ -186,7 +195,13 @@ public class Check extends GrimProcessor implements AbstractCheck {
         if (FLAG_CHANNEL.fire(player, this, rendered)) return false;
 
         player.punishmentManager.handleViolation(this);
-        lastViolationTime = System.currentTimeMillis();
+        long now = System.currentTimeMillis();
+        synchronized (this) {
+            if (lastViolationTime > 0L && now - lastViolationTime > VIOLATION_DECAY_AFTER_MS) {
+                violations = 0;
+            }
+            lastViolationTime = now;
+        }
         player.onFlag(this);
         onFlag();
         violations++;

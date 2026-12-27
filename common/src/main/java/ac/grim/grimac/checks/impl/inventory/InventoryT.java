@@ -106,7 +106,7 @@ public class InventoryT extends InventoryCheck {
         }
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
         if (player.serverOpenedInventoryThisTick) return;
-        if (closeTransaction != NONE) return;
+        if (activeCloseTransaction() != NONE) return;
         if (player.packetStateData.lastPacketWasTeleport) return;
         if (player.getSetbackTeleportUtil().blockOffsets) return;
         if (System.currentTimeMillis() - player.joinTime < 5000) return;

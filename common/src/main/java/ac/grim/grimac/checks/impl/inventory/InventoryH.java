@@ -23,12 +23,12 @@ public class InventoryH extends InventoryCheck {
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
         if (isKnownWindow(click.getWindowId())) {
             if (flagAndAlert("window=" + click.getWindowId())) {
-                event.setCancelled(true);
-                player.onPacketCancel();
                 if (shouldModifyPackets()) {
+                    event.setCancelled(true);
+                    player.onPacketCancel();
                     player.inventory.needResend = true;
+                    closeInventory();
                 }
-                closeInventory();
             }
         }
     }

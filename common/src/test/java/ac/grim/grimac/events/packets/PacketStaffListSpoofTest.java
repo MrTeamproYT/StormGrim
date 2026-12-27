@@ -89,7 +89,7 @@ class PacketStaffListSpoofTest {
                 (serverVersion == null ? version : serverVersion).toServerVersion());
         when(user.getUUID()).thenReturn(viewerId);
         when(user.getClientVersion()).thenAnswer(call -> version);
-        when(user.getPreViaEncoderState()).thenReturn(ConnectionState.PLAY);
+        when(user.getEncoderState()).thenReturn(ConnectionState.PLAY);
         doAnswer(call -> {
             PacketWrapper<?> packet = call.getArgument(0);
             assertEquals(PacketEvents.getAPI().getServerManager().getVersion(), packet.getServerVersion(),
@@ -375,7 +375,7 @@ class PacketStaffListSpoofTest {
         packet.setClientVersion(version);
         ByteBuf buffer = encode(packet, type.getId(version));
         try {
-            PacketEventsImplHelper.handleClientBoundPacket(null, user, null, buffer, false);
+            PacketEventsImplHelper.handleClientBoundPacket(null, user, null, buffer, false, ConnectionState.PLAY, true);
             if (channel != null) {
                 ByteBuf injected;
                 while ((injected = channel.readOutbound()) != null) {

@@ -31,6 +31,11 @@ public class AutoClickerD extends Check implements PacketReceiveListener {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
+        if (AutoClickerLagGuard.isLagging(player, System.currentTimeMillis())) {
+            intervals.clear();
+            buffer = Math.max(0, buffer - 1);
+            return;
+        }
         if (event.getPacketType() == PacketType.Play.Client.PLAYER_DIGGING) {
             WrapperPlayClientPlayerDigging d = new WrapperPlayClientPlayerDigging(event);
             if (d.getAction() == DiggingAction.START_DIGGING) isDigging = true;

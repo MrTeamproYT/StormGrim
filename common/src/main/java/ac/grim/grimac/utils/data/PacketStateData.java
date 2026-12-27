@@ -8,7 +8,7 @@ import lombok.Getter;
 // Helps clean up the player class and makes devs aware they are sync'd to the netty thread
 public class PacketStateData {
     public boolean packetPlayerOnGround = false;
-    public boolean lastPacketWasTeleport = false;
+    public volatile boolean lastPacketWasTeleport = false;
     public boolean cancelDuplicatePacket, lastPacketWasOnePointSeventeenDuplicate = false;
     public boolean itemUseSlotChangeGraceUsed = false;
     public boolean lastTransactionPacketWasValid = false;
@@ -23,6 +23,10 @@ public class PacketStateData {
     public boolean didLastMovementIncludePosition = false;
     // This works on 1.21.2+ only
     public boolean didSendMovementBeforeTickEnd = false;
+    // PR #3108: last position the client sent, and where a teleport placed it
+    public Vector3d lastSentPosition = null;
+    public Vector3d teleportedTo = null;
+    public boolean teleportNeedsUnsentTick = false;
     public KnownInput knownInput = KnownInput.DEFAULT;
     public Vector3d lastClaimedPosition = Vector3d.zero();
     public float lastHealth, lastSaturation;

@@ -39,13 +39,30 @@ public class BukkitSenderFactory extends SenderFactory<CommandSender> implements
 
     @Override
     protected void sendMessage(CommandSender sender, Component message) {
-        // we can safely send async for players and the console - otherwise, send it sync
-        if (sender instanceof Player || sender instanceof ConsoleCommandSender || sender instanceof RemoteConsoleCommandSender) {
-            audience(sender).sendMessage(message);
+        // Paper 1.21.11 implements Adventure natively on Player; going through
+        // adventure-platform 4.x can silently drop messages on Adventure 5 builds.
+        if (sender instanceof Player player) {
+            try {
+                player.sendMessage(message);
+            } catch (Throwable ignored) {
+                player.sendMessage(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(message));
+            }
+        } else if (sender instanceof ConsoleCommandSender || sender instanceof RemoteConsoleCommandSender) {
+            try {
+                audience(sender).sendMessage(message);
+            } catch (Throwable ignored) {
+                sender.sendMessage(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(message));
+            }
         } else {
             GrimAPI.INSTANCE.getScheduler().getGlobalRegionScheduler().run(
                     GrimAPI.INSTANCE.getGrimPlugin(),
-                    () -> audience(sender).sendMessage(message)
+                    () -> {
+                        try {
+                            audience(sender).sendMessage(message);
+                        } catch (Throwable ignored) {
+                            sender.sendMessage(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(message));
+                        }
+                    }
             );
         }
     }

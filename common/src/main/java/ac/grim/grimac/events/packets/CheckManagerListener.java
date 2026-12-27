@@ -445,6 +445,12 @@ public class CheckManagerListener extends PacketListenerAbstract {
         if (TELEPORT_CONTAINS_POSITION && event.getPacketType() == PacketType.Play.Client.TELEPORT_CONFIRM) {
             teleportConfirm = new WrapperPlayClientTeleportConfirm(event);
 
+            if (teleportConfirm.getTeleportId() >= ac.grim.grimac.manager.EffectPunishManager.COSMETIC_TELEPORT_ID_BASE) {
+                event.setCancelled(true);
+                player.onPacketCancel();
+                return;
+            }
+
             if (!Double.isFinite(teleportConfirm.getX()) || !Double.isFinite(teleportConfirm.getY()) || !Double.isFinite(teleportConfirm.getZ()) || !Float.isFinite(teleportConfirm.getYaw()) || !Float.isFinite(teleportConfirm.getPitch())) {
                 event.setCancelled(true);
                 player.onPacketCancel();
@@ -464,6 +470,12 @@ public class CheckManagerListener extends PacketListenerAbstract {
             WrapperPlayClientPlayerFlying flying = new WrapperPlayClientPlayerFlying(event);
 
             Location location = flying.getLocation();
+            if (!Double.isFinite(location.getX()) || !Double.isFinite(location.getY()) || !Double.isFinite(location.getZ())
+                    || !Float.isFinite(location.getYaw()) || !Float.isFinite(location.getPitch())) {
+                event.setCancelled(true);
+                player.getSetbackTeleportUtil().executeNonSimulatingForceResync();
+                return;
+            }
             Vector3d position = VectorUtils.clampVector(location.getPosition());
             // Teleports must be POS LOOK
             teleportData = !TELEPORT_CONTAINS_POSITION && flying.hasPositionChanged() && flying.hasRotationChanged() ? player.getSetbackTeleportUtil().checkTeleportQueue(position.getX(), position.getY(), position.getZ(), location.getYaw(), location.getPitch()) : new TeleportAcceptData();
@@ -530,6 +542,14 @@ public class CheckManagerListener extends PacketListenerAbstract {
             }
             Location pos = flying.getLocation();
             boolean ignoreRotation = player.packetStateData.lastPacketWasOnePointSeventeenDuplicate && player.isIgnoreDuplicatePacketRotation();
+            if (flying.hasPositionChanged() && player.supportsEndTick()) {
+                player.packetStateData.lastSentPosition = new Vector3d(pos.getX(), pos.getY(), pos.getZ());
+                player.packetStateData.teleportNeedsUnsentTick = false;
+            }
+            if (player.packetStateData.lastPacketWasTeleport && player.supportsEndTick()) {
+                player.packetStateData.teleportedTo = new Vector3d(player.x, player.y, player.z);
+                player.packetStateData.teleportNeedsUnsentTick = true;
+            }
             handleFlying(player, pos.getX(), pos.getY(), pos.getZ(), ignoreRotation ? 0 : pos.getYaw(), ignoreRotation ? 0 : pos.getPitch(), flying.hasPositionChanged(), flying.hasRotationChanged() && !ignoreRotation, flying.isOnGround(), teleportData);
         }
 
@@ -585,7 +605,7 @@ public class CheckManagerListener extends PacketListenerAbstract {
 
             // This is the use item packet
             if (packet.getFace() == BlockFace.OTHER && PacketEvents.getAPI().getServerManager().getVersion().isOlderThan(ServerVersion.V_1_9)) {
-                player.placeUseItemPackets.add(new BlockPlaceSnapshot(packet, player.isSneaking));
+                player.queuePlace(new BlockPlaceSnapshot(packet, player.isSneaking));
             } else {
                 // Anti-air place
                 BlockPlace blockPlace = new BlockPlace(player, packet.getHand(), packet.getBlockPosition(), packet.getFaceId(), packet.getFace(), placedWith, WorldRayTrace.getNearestBlockHitResult(player, null, true, false, false), packet.getSequence());
@@ -637,20 +657,25 @@ public class CheckManagerListener extends PacketListenerAbstract {
                     }
 
                 } else { // Legit place
-                    player.placeUseItemPackets.add(new BlockPlaceSnapshot(packet, player.isSneaking));
+                    player.queuePlace(new BlockPlaceSnapshot(packet, player.isSneaking));
                 }
             }
         }
 
         if (event.getPacketType() == PacketType.Play.Client.USE_ITEM) {
             WrapperPlayClientUseItem packet = new WrapperPlayClientUseItem(event);
-            player.placeUseItemPackets.add(new BlockPlaceSnapshot(packet, player.isSneaking));
+            player.queuePlace(new BlockPlaceSnapshot(packet, player.isSneaking));
             player.lastBlockPlaceUseItem = System.currentTimeMillis();
         }
 
-        // Call the packet checks last as they can modify the contents of the packet
-        // Such as the NoFall check setting the player to not be on the ground
-        player.checkManager.onPacketReceive(event);
+        // Do not dispatch checks before the player's own entity is initialised (login/respawn/dimension switch),
+        // but keep CrashA active so invalid coordinates during early login cannot reach the prediction engine.
+        if (player.compensatedEntities != null && player.compensatedEntities.self != null) {
+            player.checkManager.onPacketReceive(event);
+        } else {
+            ac.grim.grimac.checks.impl.crash.CrashA crashA = player.checkManager.get(ac.grim.grimac.checks.impl.crash.CrashA.class);
+            if (crashA != null) crashA.onPrePredictionPacketReceive(event);
+        }
 
         if (player.packetStateData.cancelDuplicatePacket) {
             event.setCancelled(true);
@@ -670,6 +695,19 @@ public class CheckManagerListener extends PacketListenerAbstract {
         if (event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END && player.supportsEndTick()) {
             player.serverOpenedInventoryThisTick = false;
             if (!player.packetStateData.didSendMovementBeforeTickEnd) {
+                Vector3d sent = player.packetStateData.lastSentPosition;
+                Vector3d tp = player.packetStateData.teleportedTo;
+                if (player.packetStateData.teleportNeedsUnsentTick && sent != null && tp != null
+                        && sent.distanceSquared(tp) <= 0.0004) {
+                    // PR #3108: teleported back onto the spot the client last sent a tick from.
+                    // Its tick ends on that same position, so it emits no position packet; replay
+                    // the hidden tick as a move onto lastSentPosition and restore no-position flags.
+                    boolean prevPos = player.packetStateData.didLastMovementIncludePosition;
+                    handleFlying(player, sent.getX(), sent.getY(), sent.getZ(), player.yaw, player.pitch,
+                            false, false, player.packetStateData.packetPlayerOnGround, new TeleportAcceptData());
+                    player.packetStateData.didLastMovementIncludePosition = prevPos;
+                }
+                player.packetStateData.teleportNeedsUnsentTick = false;
                 // The player didn't send a movement packet, so we can predict this like we had idle tick on 1.8
                 player.packetStateData.didLastLastMovementIncludePosition = player.packetStateData.didLastMovementIncludePosition;
                 player.packetStateData.didLastMovementIncludePosition = false;
@@ -966,7 +1004,7 @@ public class CheckManagerListener extends PacketListenerAbstract {
             return;
         }
 
-        player.queuedBreaks.add(blockBreak);
+        player.queueBreak(blockBreak);
 
         if (action == DiggingAction.FINISHED_DIGGING && isBreakable(blockBreak.block.getType())
                 && player.compensatedWorld.canPredictBlockBreak(blockBreak.position)) {

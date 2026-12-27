@@ -22,8 +22,8 @@ import java.util.Locale;
 public class CrashD extends Check implements PacketReceiveListener, PacketSendListener {
     private static final Verbose V = Verbose.of("clickType={clicktype}, button={sint}");
 
-    private MenuType type = MenuType.UNKNOWN;
-    private int lecternId = -1;
+    private volatile MenuType type = MenuType.UNKNOWN;
+    private volatile int lecternId = -1;
 
     public CrashD(GrimPlayer player) {
         super(player);

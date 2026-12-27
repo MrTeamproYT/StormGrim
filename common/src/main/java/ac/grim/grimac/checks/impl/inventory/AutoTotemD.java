@@ -57,13 +57,15 @@ public class AutoTotemD extends InventoryCheck {
         if (event.getPacketType() != PacketType.Play.Client.CLICK_WINDOW) return;
         if (player.gamemode == GameMode.CREATIVE || player.gamemode == GameMode.SPECTATOR) return;
         if (player.inVehicle() || player.compensatedEntities.self.isDead) return;
-        if (!player.hasInventoryOpen || player.packetStateData.lastPacketWasTeleport) return;
+        if (player.packetStateData.lastPacketWasTeleport) return;
         if (isPushUncertain()) return;
 
         WrapperPlayClientClickWindow click = new WrapperPlayClientClickWindow(event);
         if (click.getWindowId() != 0) return;
+        if (player.inventory.menu instanceof ac.grim.grimac.utils.inventory.inventory.NotImplementedMenu) return;
+        if (player.inventory.menu.getSlots().isEmpty()) return;
         int slot = click.getSlot();
-        if (slot < 0) return;
+        if (slot < 0 || slot >= player.inventory.menu.getSlots().size()) return;
 
         long now = System.currentTimeMillis();
         double horizontal = Math.hypot(player.x - player.lastX, player.z - player.lastZ);
@@ -179,6 +181,7 @@ public class AutoTotemD extends InventoryCheck {
     }
 
     private ItemStack safeSlot(int slot) {
+        if (slot < 0 || slot >= player.inventory.menu.getSlots().size()) return null;
         try {
             return player.inventory.menu.getSlot(slot).getItem();
         } catch (Exception ignored) {

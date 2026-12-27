@@ -26,28 +26,61 @@ public class PacketOrderO extends Check implements PacketReceiveListener {
     }
 
     private boolean flying;
+    private double buffer;
+    private int suspiciousStreak;
+    private long lastOrderFlagAt;
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
+        long now = System.currentTimeMillis();
         if (event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END) {
             flying = false;
+            suspiciousStreak = 0;
+            buffer = Math.max(0, buffer - 0.15);
         }
 
-        if (isFlying(event.getPacketType()) && !player.packetStateData.lastPacketWasTeleport) {
+        if (player.packetStateData.lastPacketWasTeleport
+                || player.getSetbackTeleportUtil().blockOffsets
+                || player.inventoryCloseTransaction != Long.MAX_VALUE
+                || player.getTransactionPing() > 250L) {
+            flying = false;
+            return;
+        }
+
+        if (isFlying(event.getPacketType())) {
             flying = true;
             return;
         }
 
-        if (flying && !isAsync(event.getPacketType()) && event.getPacketType() != PacketType.Play.Client.VEHICLE_MOVE) {
-            if (player.inVehicle() && event.getPacketType() == PacketType.Play.Client.ENTITY_ACTION) {
-                WrapperPlayClientEntityAction.Action action = new WrapperPlayClientEntityAction(event).getAction();
-                if (action == WrapperPlayClientEntityAction.Action.START_SPRINTING || action == WrapperPlayClientEntityAction.Action.STOP_SPRINTING) {
-                    return;
-                }
-            }
+        if (!flying || isAsync(event.getPacketType())
+                || event.getPacketType() == PacketType.Play.Client.VEHICLE_MOVE
+                || event.getPacketType() == PacketType.Play.Client.CLIENT_STATUS) {
+            return;
+        }
 
-            int packetId = VerboseCodecs.packet(event.getPacketType(), player.getClientVersion());
-            flag(V.write(verbose()).sint(packetId));
+        if (player.inVehicle() && event.getPacketType() == PacketType.Play.Client.ENTITY_ACTION) {
+            WrapperPlayClientEntityAction.Action action = new WrapperPlayClientEntityAction(event).getAction();
+            if (action == WrapperPlayClientEntityAction.Action.START_SPRINTING || action == WrapperPlayClientEntityAction.Action.STOP_SPRINTING) {
+                return;
+            }
+        }
+
+        if (event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW
+                || event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW
+                || event.getPacketType() == PacketType.Play.Client.HELD_ITEM_CHANGE
+                || event.getPacketType() == PacketType.Play.Client.ENTITY_ACTION) {
+            return;
+        }
+
+        if (event.isCancelled() || now - lastOrderFlagAt < 1000L) return;
+        buffer += 1.0;
+        suspiciousStreak++;
+        if (buffer < 3.0 || suspiciousStreak < 3) return;
+        int packetId = VerboseCodecs.packet(event.getPacketType(), player.getClientVersion());
+        if (flag(V.write(verbose()).sint(packetId))) {
+            lastOrderFlagAt = now;
+            buffer = 0;
+            suspiciousStreak = 0;
         }
     }
 }

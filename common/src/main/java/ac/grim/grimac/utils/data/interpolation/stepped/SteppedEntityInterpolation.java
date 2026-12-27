@@ -228,6 +228,13 @@ public final class SteppedEntityInterpolation implements EntityInterpolation {
             return;
         }
 
+        // Guard against unbounded growth when the client never ACKs transactions
+        // (e.g. a falling crowd with isTickingReliablyFor == false). 64 steps = 3.2s of path.
+        if (state.steps.size() > 64) {
+            int removed = state.steps.size() - 64;
+            state.steps.subList(0, removed).clear();
+            state.currentStepIndex = Math.max(0, state.currentStepIndex - removed);
+        }
         state.appendOptionalStep(targetPosition, targetYaw, targetPitch, optionalDuration, targetBounds, transaction);
     }
 

@@ -23,11 +23,15 @@ public class InventoryZ extends InventoryCheck {
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
         super.onPacketReceive(event);
-        if (event.getPacketType() == PacketType.Play.Client.INTERACT_ENTITY) {
-            WrapperPlayClientInteractEntity interact = new WrapperPlayClientInteractEntity(event);
-            if (interact.getAction() == WrapperPlayClientInteractEntity.InteractAction.ATTACK) {
-                lastAttackAt = System.currentTimeMillis();
+        if (event.getPacketType() == PacketType.Play.Client.INTERACT_ENTITY
+                || event.getPacketType() == PacketType.Play.Client.ATTACK) {
+            if (event.getPacketType() == PacketType.Play.Client.INTERACT_ENTITY) {
+                WrapperPlayClientInteractEntity interact = new WrapperPlayClientInteractEntity(event);
+                if (interact.getAction() != WrapperPlayClientInteractEntity.InteractAction.ATTACK) {
+                    return;
+                }
             }
+            lastAttackAt = System.currentTimeMillis();
             return;
         }
 

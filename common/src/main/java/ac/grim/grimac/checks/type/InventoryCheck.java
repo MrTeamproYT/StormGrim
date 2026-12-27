@@ -11,7 +11,6 @@ public class InventoryCheck extends BlockPlaceCheck implements PacketReceiveList
     protected static final long NONE = Long.MAX_VALUE;
 
     protected long closeTransaction = NONE;
-    protected int closePacketsToSkip;
     private boolean closingInventory;
 
     public InventoryCheck(GrimPlayer player) {
@@ -27,22 +26,13 @@ public class InventoryCheck extends BlockPlaceCheck implements PacketReceiveList
 
 
 
-    private long quickEpisodeId = -1L;
-    private boolean quickEpisodeAllowed;
-
     protected boolean singleQuickOpenClickClose(long now) {
         if (player.inventorySession == null) return false;
-        long id = player.inventorySession.episodeId();
-        if (quickEpisodeId != id) {
-            quickEpisodeId = id;
-            long begin = Math.max(player.inventorySession.startAt(), player.inventorySession.lastOpenAt());
-            long click = player.inventorySession.lastClickAt();
-            long close = player.inventorySession.lastCloseAt();
-            quickEpisodeAllowed = begin > 0L && click >= begin && now - begin <= 400L
-                    && (close <= 0L || (close >= click && close - begin <= 400L));
-        }
-        return quickEpisodeAllowed && now - Math.max(player.inventorySession.startAt(),
-                player.inventorySession.lastOpenAt()) <= 400L;
+        long begin = Math.max(player.inventorySession.startAt(), player.inventorySession.lastOpenAt());
+        long click = player.inventorySession.lastClickAt();
+        long close = player.inventorySession.lastCloseAt();
+        return begin > 0L && click >= begin && now - begin <= 500L
+                && (close <= 0L || (close >= click && close - begin <= 500L));
     }
 
     protected boolean slowedMovementExempt(double horizontal) {
@@ -157,6 +147,27 @@ public class InventoryCheck extends BlockPlaceCheck implements PacketReceiveList
         return player.inventoryCycleSuspicious(now);
     }
 
+    protected int closePacketsToSkip() {
+        return player.inventoryClosePacketsToSkip;
+    }
+
+    protected boolean inventoryCloseExpired(long now) {
+        if (player.inventoryCloseTransaction == NONE) return true;
+        long ping = Math.max(0L, player.getTransactionPing());
+        long timeout = Math.max(4000L, Math.min(12000L, ping * 3L + 2000L));
+        long sentAt = player.inventoryCloseTransactionSentAt;
+        if (sentAt > 0L && now - sentAt > timeout) {
+            player.inventoryCloseTransaction = NONE;
+            player.inventoryClosePacketsToSkip = 0;
+            return true;
+        }
+        return false;
+    }
+
+    protected long activeCloseTransaction() {
+        return player.inventoryCloseTransaction;
+    }
+
     @Override
     @MustBeInvokedByOverriders
     public void onPacketReceive(final PacketReceiveEvent event) {
@@ -174,25 +185,34 @@ public class InventoryCheck extends BlockPlaceCheck implements PacketReceiveList
                 return;
             }
 
-            if (closeTransaction != NONE) {
+            if (inventoryCloseExpired(now)) {
+                player.inventory.needResend = true;
+            }
+            if (player.inventoryCloseTransaction != NONE
+                    && player.lastTransactionReceived.get() > player.inventoryCloseTransaction) {
+                player.inventoryCloseTransaction = NONE;
+                player.inventoryClosePacketsToSkip = 0;
+            }
+            if (activeCloseTransaction() != NONE) {
                 player.inventory.needResend = true;
                 if (shouldModifyPackets()) {
                     event.setCancelled(true);
                     player.onPacketCancel();
                 }
+                return;
             }
         } else if (event.getPacketType() == PacketType.Play.Client.CLOSE_WINDOW) {
-
-
-
-            if (closeTransaction != NONE && closePacketsToSkip > 0) {
-                closePacketsToSkip--;
+            if (activeCloseTransaction() != NONE && player.inventoryClosePacketsToSkip > 0) {
+                player.inventoryClosePacketsToSkip--;
+                if (player.inventoryClosePacketsToSkip <= 0) {
+                    player.inventoryCloseTransaction = NONE;
+                }
             }
         }
     }
 
     public void closeInventory() {
-        if (closeTransaction != NONE || closingInventory) {
+        if (player.inventoryCloseTransaction != NONE || closingInventory) {
             return;
         }
 
@@ -224,12 +244,13 @@ public class InventoryCheck extends BlockPlaceCheck implements PacketReceiveList
             player.sendTransaction();
 
             int transaction = player.lastTransactionSent.get();
-            closeTransaction = transaction;
-            closePacketsToSkip = 0;
+            player.inventoryCloseTransaction = transaction;
+            player.inventoryCloseTransactionSentAt = System.currentTimeMillis();
+            player.inventoryClosePacketsToSkip = 1;
             player.latencyUtils.addRealTimeTask(transaction, () -> {
-                if (closeTransaction == transaction) {
-                    closeTransaction = NONE;
-                    closePacketsToSkip = 0;
+                if (player.inventoryCloseTransaction == transaction) {
+                    player.inventoryCloseTransaction = NONE;
+                    player.inventoryClosePacketsToSkip = 0;
                 }
             });
 

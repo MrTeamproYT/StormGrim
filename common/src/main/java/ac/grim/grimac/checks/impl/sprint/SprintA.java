@@ -11,6 +11,8 @@ import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes;
 
 @CheckData(name = "SprintA", stableKey = "grim.sprint.hunger", description = "Sprinting with too low hunger", setback = 4)
 public class SprintA extends Check implements PostPredictionListener {
+    private float lastFood = 20.0F;
+    private long lastFoodChangeAt = 0L;
     private static final Verbose V = Verbose.of("hunger={uint}");
 
     public SprintA(GrimPlayer player) {
@@ -25,8 +27,19 @@ public class SprintA extends Check implements PostPredictionListener {
         // Players can also sprint if they are on a camel, regardless of their hunger level
         if (player.canFly || EntityTypes.isTypeInstanceOf(player.getVehicleType(), EntityTypes.CAMEL)) return;
 
+        if (player.food != lastFood) {
+            lastFood = player.food;
+            lastFoodChangeAt = System.currentTimeMillis();
+        }
+
         if (player.food <= 6.0F) {
             if (player.isSprinting) {
+                // Grim #3026: after hunger drops to 3 bars, a lagged client keeps sprinting for
+                // a tick or two until the server's health/food update lands. Don't flag that window.
+                if (lastFoodChangeAt > 0L && System.currentTimeMillis() - lastFoodChangeAt <= 300L) {
+                    reward();
+                    return;
+                }
                 // 1.21.4+ / 26.3 clients can keep PlayerInput.sprint=true when pressing Ctrl while walking at normal speed;
                 // ignore when horizontal displacement does not exceed normal walking speed.
                 double horizontalSpeed = Math.hypot(player.actualMovement.getX(), player.actualMovement.getZ());

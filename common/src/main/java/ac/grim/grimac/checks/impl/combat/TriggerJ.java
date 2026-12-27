@@ -15,11 +15,11 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPl
 
 import java.util.Locale;
 
-@CheckData(name = "TriggerJ", configName = "Trigger", description = "Tracks moving targets without moving the aim", experimental = true, decay = 0.05)
+@CheckData(name = "TriggerJ", stableKey = "grim.combat.trigger_j", configName = "Trigger", description = "Tracks moving targets without moving the aim", experimental = true, decay = 0.05)
 public class TriggerJ extends Check implements PacketReceiveListener {
     private boolean playersOnly = true;
     private boolean debug = false;
-    private double minAngle = 14.0D;
+    private double minAngle = 22.0D;
     private double maxLookDelta = 0.8D;
     private long maxIntervalMs = 1200L;
     private int samples = 6;
@@ -34,6 +34,7 @@ public class TriggerJ extends Check implements PacketReceiveListener {
     private float lastYaw;
     private float lastPitch;
     private long lastAttackMs;
+    private double lastTargetDist = -1.0D;
     private double buffer;
 
     public TriggerJ(GrimPlayer player) {
@@ -44,7 +45,7 @@ public class TriggerJ extends Check implements PacketReceiveListener {
     public void onReload(ConfigManager config) {
         playersOnly = config.getBooleanElse("Trigger.j.players-only", true);
         debug = config.getBooleanElse("Trigger.j.debug", false);
-        minAngle = config.getDoubleElse("Trigger.j.min-angle", 14.0D);
+        minAngle = config.getDoubleElse("Trigger.j.min-angle", 22.0D);
         maxLookDelta = config.getDoubleElse("Trigger.j.max-look-delta", 0.8D);
         maxIntervalMs = config.getIntElse("Trigger.j.max-interval-ms", 1200);
         samples = config.getIntElse("Trigger.j.samples", 6);
@@ -72,11 +73,27 @@ public class TriggerJ extends Check implements PacketReceiveListener {
         double eyeY = player.y + player.getEyeHeight();
         double eyeZ = player.z;
 
+        double targetDist = Math.sqrt((targetX - eyeX) * (targetX - eyeX)
+                + (targetY - eyeY) * (targetY - eyeY)
+                + (targetZ - eyeZ) * (targetZ - eyeZ));
+
         if (lastTargetId == entityId && now - lastAttackMs <= maxIntervalMs) {
             double angle = angleBetween(lastEyeX, lastEyeY, lastEyeZ, lastTargetX, lastTargetY, lastTargetZ,
                     eyeX, eyeY, eyeZ, targetX, targetY, targetZ);
             double lookDelta = yawDelta(player.yaw, lastYaw) + Math.abs(player.pitch - lastPitch);
-            if (angle >= minAngle && lookDelta <= maxLookDelta) {
+            double distChange = lastTargetDist > 0.0D ? Math.abs(targetDist - lastTargetDist) : 0.0D;
+            double eyeMove = Math.sqrt((eyeX - lastEyeX) * (eyeX - lastEyeX)
+                    + (eyeY - lastEyeY) * (eyeY - lastEyeY)
+                    + (eyeZ - lastEyeZ) * (eyeZ - lastEyeZ));
+            double targetMove = Math.sqrt((targetX - lastTargetX) * (targetX - lastTargetX)
+                    + (targetY - lastTargetY) * (targetY - lastTargetY)
+                    + (targetZ - lastTargetZ) * (targetZ - lastTargetZ));
+            boolean ambiguousMovement = targetDist < 2.5D
+                    || (eyeMove > 0.12D && distChange > 0.2D)
+                    || (targetMove > 0.15D && eyeMove > 0.08D);
+            if (ambiguousMovement) {
+                buffer = Math.max(0.0D, buffer - 0.5D);
+            } else if (angle >= minAngle && lookDelta <= maxLookDelta) {
                 if (debug) {
                     ac.grim.grimac.utils.anticheat.LogUtil.info("[TriggerJ] " + player.user.getName()
                             + " angle=" + String.format(Locale.ROOT, "%.2f", angle)
@@ -106,6 +123,7 @@ public class TriggerJ extends Check implements PacketReceiveListener {
         lastYaw = player.yaw;
         lastPitch = player.pitch;
         lastAttackMs = now;
+        lastTargetDist = targetDist;
     }
 
     private double angleBetween(double firstEyeX, double firstEyeY, double firstEyeZ,

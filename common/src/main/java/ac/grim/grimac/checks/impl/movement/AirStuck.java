@@ -21,6 +21,7 @@ import ac.grim.grimac.utils.math.Vector3dm;
 import ac.grim.grimac.utils.nmsutil.Collisions;
 import ac.grim.grimac.utils.nmsutil.GetBoundingBox;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.potion.PotionTypes;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 import com.github.retrooper.packetevents.util.Vector3d;
@@ -94,9 +95,14 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
     private static final double MAX_HOVER_PROGRESS = 1.5D;
 
 
+    private static final long COMBAT_GRACE_MS = 350L;
+    private static final long SMALL_LAG_GRACE_MS = 220L;
+    private long lastCombatPacketAt = 0L;
+
     private static final long MIN_SHORT_FREEZE_MS = 120L;
     private static final long MAX_SHORT_FREEZE_MS = 600L;
-    private static final long MIN_FAST_FREEZE_EXTRA_MS = 15L;
+    private static final long SHORT_FREEZE_BASELINE_MS = 120L;
+    private static final long MIN_FAST_FREEZE_EXTRA_MS = 40L;
     private static final long MIN_FLYING_INTERVAL_SAMPLE_MS = 20L;
     private static final int FLYING_INTERVAL_SAMPLES = 20;
     private static final int MIN_FLYING_INTERVAL_SAMPLES = 8;
@@ -136,6 +142,8 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
 
     private boolean isPacketFreeze(long now) {
         if (!enabled) return false;
+        if (now - lastCombatPacketAt <= COMBAT_GRACE_MS) return false;
+        if (player.lastAttackTime > 0L && now - player.lastAttackTime <= COMBAT_GRACE_MS) return false;
         if (now - lastFlyingTime < packetFreezeThresholdMs(now)) return false;
         if (player.lastTransReceived <= lastFlyingTime) return false;
         if (player.lastTransReceived <= 0L || now - player.lastTransReceived > 1000L) return false;
@@ -156,6 +164,15 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
     }
 
     private long shortFreezeMs() {
+        if (fastFreezeTrusted(System.currentTimeMillis()) && flyingIntervalFilled >= MIN_FLYING_INTERVAL_SAMPLES) {
+            long[] sorted = new long[flyingIntervalFilled];
+            System.arraycopy(flyingIntervals, 0, sorted, 0, flyingIntervalFilled);
+            Arrays.sort(sorted);
+            long baseline = sorted[flyingIntervalFilled / 2];
+            long pingHeadroom = Math.min(25L, Math.max(0L, (long) player.getTransactionPing() / 20L));
+            long threshold = baseline + Math.max(MIN_FAST_FREEZE_EXTRA_MS, pingHeadroom);
+            return Math.max(MIN_SHORT_FREEZE_MS, Math.min(MAX_SHORT_FREEZE_MS, threshold));
+        }
         return Math.max(MIN_SHORT_FREEZE_MS, Math.min(MAX_SHORT_FREEZE_MS, Math.max(0, yStallMs) / 4));
     }
 
@@ -175,7 +192,7 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
         long pingHeadroom = Math.min(25L, Math.max(0L, (long) player.getTransactionPing() / 20L));
         long margin = Math.max(MIN_FAST_FREEZE_EXTRA_MS, maxDeviation * 2L + pingHeadroom);
         long threshold = baseline + margin;
-        if (threshold < MIN_FAST_FREEZE_EXTRA_MS) threshold = MIN_FAST_FREEZE_EXTRA_MS;
+        if (threshold < 100L) threshold = 100L;
         return Math.min(fallback, threshold);
     }
 
@@ -208,6 +225,11 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
         if (player.lastTransReceived <= 0L || now - player.lastTransReceived > 1000L) return;
         if (inventoryFreezeContext(now)) return;
         if (isExempt()) return;
+        if (recentCombatOrLagGrace(now, now - lastFlyingTime)) {
+            if (now - lastFlagTime < flagCooldownMs) return;
+            lastFlagTime = now;
+            return;
+        }
         damageCancelUntil = Math.max(damageCancelUntil, now + DAMAGE_CANCEL_MS);
         queueFreezeCorrection(now);
         if (now - lastFlagTime < flagCooldownMs) return;
@@ -239,6 +261,16 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
                 && now - player.inventorySession.lastOpenAt() <= 300L;
     }
 
+    // Recent combat or a tiny network stall must not START a new freeze flag. Existing enforcement
+    // (damage cancel / correction) is left untouched, so this never reopens the gap between flags.
+    private boolean recentCombatOrLagGrace(long now, long flyingGap) {
+        if (lastCombatPacketAt > 0L && now - lastCombatPacketAt <= COMBAT_GRACE_MS) return true;
+        if (player.lastAttackTime > 0L && now - player.lastAttackTime <= COMBAT_GRACE_MS) return true;
+        if (flyingGap < SMALL_LAG_GRACE_MS && player.lastTransReceived > 0L
+                && now - player.lastTransReceived <= 250L) return true;
+        return false;
+    }
+
     @Override
     public void onReload(ConfigManager config) {
         enabled = config.getBooleanElse("AirStuck.enabled", true);
@@ -262,6 +294,11 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
         if (!enabled) return;
 
         trackVehicleState();
+
+        if (event.getPacketType() == PacketType.Play.Client.ATTACK
+                || event.getPacketType() == PacketType.Play.Client.INTERACT_ENTITY) {
+            lastCombatPacketAt = System.currentTimeMillis();
+        }
 
         if (lastGameMode != player.gamemode) {
             boolean initial = lastGameMode == null;
@@ -433,12 +470,29 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
     }
 
     private int staticAirFlagTicks() {
-
-        return Math.max(8, Math.min(12, Math.max(0, yStallMs) / 200));
+        return Math.max(4, Math.min(10, (int) (shortFreezeMs() / 50L)));
     }
 
     private void resetYStallTracking() {
         lastYChangeTime = System.currentTimeMillis();
+    }
+
+    private boolean onBoatOrIceUncertainty() {
+        if (player.inVehicle() || isVehicleGraceActive() || hasRideableSupport()) return true;
+        return player.uncertaintyHandler != null
+                && (player.uncertaintyHandler.isSteppingOnIce
+                || player.uncertaintyHandler.lastVehicleSwitch.hasOccurredSince(10)
+                || player.isGliding || player.wasGliding);
+    }
+
+    private boolean shortFreezeOutOfAir() {
+        if (player.packetStateData.lastPacketWasTeleport || player.getSetbackTeleportUtil().shouldBlockMovement()) return true;
+        if (player.gamemode != com.github.retrooper.packetevents.protocol.player.GameMode.SURVIVAL
+                && player.gamemode != com.github.retrooper.packetevents.protocol.player.GameMode.ADVENTURE) return true;
+        if (isExempt()) return true;
+        if (onBoatOrIceUncertainty()) return true;
+        if (player.packetStateData.knownInput.moving() || player.isSprinting || player.isSneaking) return true;
+        return false;
     }
 
     private void checkVerticalStall() {
@@ -446,7 +500,7 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
         long now = System.currentTimeMillis();
         if (now - lastYStallCheck < 50) return;
         lastYStallCheck = now;
-        if (player.inVehicle() || isVehicleGraceActive()) {
+        if (player.inVehicle() || isVehicleGraceActive() || hasRideableSupport()) {
             resetYStallTracking();
             resetVerticalFreeze();
             return;
@@ -475,9 +529,16 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
 
 
 
-        boolean shortFreeze = airTicksWithoutVerticalMove >= staticTicks && stalled >= shortFreezeWindowMs;
+        boolean shortFreeze = airTicksWithoutVerticalMove >= staticTicks
+                && stalled >= shortFreezeWindowMs
+                && player.lastTransReceived > 0L
+                && now - player.lastTransReceived <= 1000L;
         boolean longStall = stalled >= yStallMs || hoverElapsed >= yStallMs;
         if (!shortFreeze && !longStall) return;
+        if (shortFreeze && shortFreezeOutOfAir()) {
+            resetYStallTracking();
+            return;
+        }
         if (player.packetStateData.lastPacketWasTeleport) {
             resetYStallTracking();
             resetVerticalFreeze();
@@ -504,6 +565,7 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
         queueFreezeCorrection(now, shortFreeze);
 
         if (now - lastFlagTime < flagCooldownMs) return;
+        if (recentCombatOrLagGrace(now, now - lastFlyingTime)) return;
 
         String detail;
         if (shortFreeze) {
@@ -616,7 +678,7 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
         if (shortAnchorFreeze) {
             damageCancelUntil = Math.max(damageCancelUntil, now + DAMAGE_CANCEL_MS);
             queueFreezeCorrection(now, true);
-            if (!canAlert) return;
+            if (!canAlert || recentCombatOrLagGrace(now, noFlyingMs)) return;
             String detail = "no-move ms=" + shortAnchorMs + " y=" + String.format("%.2f", player.y);
             if (debug) {
                 LogUtil.info(String.format("[AirStuck] %s %s no-flying=%dms",
@@ -636,7 +698,7 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
         damageCancelUntil = Math.max(damageCancelUntil, now + DAMAGE_CANCEL_MS);
         queueFreezeCorrection(now);
 
-        if (!canAlert) return;
+        if (!canAlert || recentCombatOrLagGrace(now, noFlyingMs)) return;
 
         if (debug) {
             LogUtil.info(String.format("[AirStuck] %s startY=%.2f landing=%s noFlying=%s",
@@ -668,6 +730,8 @@ public class AirStuck extends Check implements PacketReceiveListener, PacketSend
                         || player.uncertaintyHandler.isSteppingOnIce);
         return player.inVehicle() || isVehicleGraceActive()
                 || uncertaintyExempt
+                || (player.predictedVelocity != null && (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident()))
+                || player.firstBreadKB != null || player.firstBreadExplosion != null
                 || player.isFlying || player.isClimbing
                 || player.riptideSpinAttackTicks > 0 || player.isRiptidePose
                 || player.isGliding || player.wasGliding || isGlidingGraceActive() || player.isInBed

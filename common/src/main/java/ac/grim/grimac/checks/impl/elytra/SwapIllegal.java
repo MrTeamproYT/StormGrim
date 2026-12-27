@@ -12,6 +12,7 @@ import com.github.retrooper.packetevents.protocol.player.DiggingAction;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
 import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientEntityAction;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientHeldItemChange;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerDigging;
@@ -54,6 +55,24 @@ public class SwapIllegal extends InventoryCheck {
     public void onPacketReceive(PacketReceiveEvent event) {
         if (event.getPacketType() == PacketType.Play.Client.HELD_ITEM_CHANGE) {
             lastHeldItemChangeAt = System.currentTimeMillis();
+            return;
+        }
+        // ElytraSwap/BreachSwap: releaseAttack/STOP_SPRINTING bundled with a reflective slot change.
+        // A legit player does not toggle sprint in the same tick as swapping the hotbar item.
+        if (event.getPacketType() == PacketType.Play.Client.ENTITY_ACTION) {
+            WrapperPlayClientEntityAction action = new WrapperPlayClientEntityAction(event);
+            if ((action.getAction() == WrapperPlayClientEntityAction.Action.STOP_SPRINTING
+                    || action.getAction() == WrapperPlayClientEntityAction.Action.START_SPRINTING)
+                    && lastHeldItemChangeAt > 0L) {
+                long delta = System.currentTimeMillis() - lastHeldItemChangeAt;
+                lastHeldItemChangeAt = -1L; // consume — one slot change must not feed repeated sprint toggles
+                if (delta >= 0 && delta <= 120L) {
+                    crystalSwapBuffer += 0.5;
+                    if (crystalSwapBuffer > 2.0 && flagAndAlert("swap-sprint dt=" + delta + "ms")) {
+                        crystalSwapBuffer = 1.0;
+                    }
+                }
+            }
             return;
         }
         if (event.getPacketType() == PacketType.Play.Client.INTERACT_ENTITY) {

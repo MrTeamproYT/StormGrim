@@ -51,9 +51,16 @@ public class GrimVerbose implements BuildableCommand {
                             .getStringElse("verbose-filter", "%prefix% &fFiltering verbose for: &b%player%")
                             .replace("%player%", targetFilter);
                     sender.sendMessage(MessageUtil.miniMessage(MessageUtil.replacePlaceholders(sender, msg)));
+                } else {
+                    String msg = GrimAPI.INSTANCE.getConfigManager().getConfig()
+                            .getStringElse("verbose-enabled", "%prefix% &fVerbose &aenabled");
+                    sender.sendMessage(MessageUtil.miniMessage(MessageUtil.replacePlaceholders(sender, msg)));
                 }
             } else {
                 am.setPlayerFilter(player, null);
+                String msg = GrimAPI.INSTANCE.getConfigManager().getConfig()
+                        .getStringElse("verbose-disabled", "%prefix% &fVerbose &cdisabled");
+                sender.sendMessage(MessageUtil.miniMessage(MessageUtil.replacePlaceholders(sender, msg)));
             }
         } else if (sender.isConsole()) {
             GrimAPI.INSTANCE.getAlertManager().toggleConsoleVerbose();

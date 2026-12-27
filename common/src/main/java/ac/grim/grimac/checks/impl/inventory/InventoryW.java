@@ -54,7 +54,7 @@ public class InventoryW extends InventoryCheck {
         boolean burstClick = lastClickMs > 0L && now - lastClickMs <= 40L;
         lastClickMs = now;
         if (preClose || recentlyClosed || interactionWindow || recentClick || burstClick
-                || closeTransaction != NONE || inventoryClosePending()) {
+                || activeCloseTransaction() != NONE || inventoryClosePending()) {
             buffer = Math.max(0, buffer - 0.25);
             return;
         }

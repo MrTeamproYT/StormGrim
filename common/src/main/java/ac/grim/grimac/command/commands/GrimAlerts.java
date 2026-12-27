@@ -47,9 +47,16 @@ public class GrimAlerts implements BuildableCommand {
                             .getStringElse("alerts-filter", "%prefix% &fFiltering alerts for: &b%player%")
                             .replace("%player%", targetFilter);
                     sender.sendMessage(MessageUtil.miniMessage(MessageUtil.replacePlaceholders(sender, msg)));
+                } else {
+                    String msg = GrimAPI.INSTANCE.getConfigManager().getConfig()
+                            .getStringElse("alerts-enabled", "%prefix% &fAlerts &aenabled");
+                    sender.sendMessage(MessageUtil.miniMessage(MessageUtil.replacePlaceholders(sender, msg)));
                 }
             } else {
                 am.setPlayerFilter(player, null);
+                String msg = GrimAPI.INSTANCE.getConfigManager().getConfig()
+                        .getStringElse("alerts-disabled", "%prefix% &fAlerts &cdisabled");
+                sender.sendMessage(MessageUtil.miniMessage(MessageUtil.replacePlaceholders(sender, msg)));
             }
         } else if (sender.isConsole()) {
             GrimAPI.INSTANCE.getAlertManager().toggleConsoleAlerts();

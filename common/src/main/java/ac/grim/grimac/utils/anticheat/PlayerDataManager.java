@@ -143,7 +143,8 @@ public class PlayerDataManager {
 
         GrimAPI.INSTANCE.getSpectateManager().onQuit(uuid);
         ac.grim.grimac.manager.HoloManager.INSTANCE.onQuit(uuid);
-        ac.grim.grimac.ml.MlManager.INSTANCE.onQuit(uuid);
+        ac.grim.grimac.manager.DetectionsMenuManager.INSTANCE.onQuit(uuid);
+        ac.grim.grimac.manager.EffectPunishManager.INSTANCE.onQuit(uuid);
         ac.grim.grimac.utils.spoof.SpoofVisibilityManager.forget(user);
 
         // TODO (Cross-platform) confirm this is 100% correct and will always remove players from cache when necessary

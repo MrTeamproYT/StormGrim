@@ -54,7 +54,7 @@ public class PacketOrderE extends Check implements PacketReceiveListener, PostPr
     public void onPacketReceive(PacketReceiveEvent event) {
         if (event.getPacketType() == PacketType.Play.Client.HELD_ITEM_CHANGE) {
             int currentFlags = currentFlags();
-            if (currentFlags != 0) {
+            if (currentFlags != 0 && !player.inventoryContextActive()) {
                 boolean flagged;
                 if (player.canSkipTicks()) {
                     flags.add(currentFlags);
@@ -101,6 +101,7 @@ public class PacketOrderE extends Check implements PacketReceiveListener, PostPr
 
     private int currentFlags() {
         int flags = 0;
+        if (player.getTransactionPing() > 150L) return flags;
         if (player.packetOrderProcessor.isAttackingOrStabbing()) flags |= ATTACKING;
         if (player.packetOrderProcessor.isRightClicking()) flags |= RIGHT_CLICKING;
         if (player.packetOrderProcessor.isOpeningInventory()) flags |= OPENING_INVENTORY;

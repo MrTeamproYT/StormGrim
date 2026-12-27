@@ -45,10 +45,12 @@ public class CrashC extends Check implements PreViaPacketReceiveListener {
     }
 
     private void flagAndCancel(PacketReceiveEvent event, Location pos) {
-        flag(V.write(verbose()).f64(pos.getX()).f64(pos.getY()).f64(pos.getZ()).f32(pos.getYaw()).f32(pos.getPitch()));
-        executeViolationSetback();
-        event.setCancelled(true);
-        player.onPacketCancel();
+        boolean flagged = flag(V.write(verbose()).f64(pos.getX()).f64(pos.getY()).f64(pos.getZ()).f32(pos.getYaw()).f32(pos.getPitch()));
+        if (flagged && shouldModifyPackets()) {
+            executeViolationSetback();
+            event.setCancelled(true);
+            player.onPacketCancel();
+        }
     }
 
 }

@@ -21,8 +21,8 @@ public class InventoryE extends InventoryCheck implements PacketSendListener {
         super.onPacketReceive(event);
 
         if (event.getPacketType() == PacketType.Play.Client.HELD_ITEM_CHANGE) {
-
-
+            if (inventoryContextActive() && player.getTransactionPing() > 250L) return;
+            if (inventoryContextActive() && inventoryClosePending()) return;
             if (inventoryContextActive()) {
                 if (this.lastTransaction < player.lastTransactionReceived.get()
                         && flagAndAlert()) {

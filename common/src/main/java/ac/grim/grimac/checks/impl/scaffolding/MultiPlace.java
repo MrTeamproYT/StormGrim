@@ -22,7 +22,7 @@ import java.util.List;
 public class MultiPlace extends BlockPlaceCheck implements PacketReceiveListener, PostPredictionListener, BlockPlaceListener {
     private static final Verbose V = Verbose.of("face={face}, lastFace={face}, cursor={cursor}, lastCursor={cursor}, pos={mcpos}, lastPos={mcpos}");
 
-    private final List<FlagData> flags = new ArrayList<>();
+    private final List<FlagData> flags = java.util.Collections.synchronizedList(new ArrayList<>());
     private boolean hasPlaced;
     private BlockFace lastFace;
     private Vector3f lastCursor;
@@ -38,7 +38,14 @@ public class MultiPlace extends BlockPlaceCheck implements PacketReceiveListener
         final Vector3f cursor = place.cursor;
         final Vector3i pos = place.position;
 
-        if (hasPlaced && (face != lastFace || !cursor.equals(lastCursor) || !pos.equals(lastPos))) {
+        if (hasPlaced && (face != lastFace || !java.util.Objects.equals(cursor, lastCursor) || !java.util.Objects.equals(pos, lastPos))) {
+            if (cursor == null || lastCursor == null || pos == null || lastPos == null) {
+                lastFace = face;
+                lastCursor = cursor;
+                lastPos = pos;
+                hasPlaced = true;
+                return;
+            }
             final int faceId = VerboseCodecs.enumId(face);
             final int lastFaceId = VerboseCodecs.enumId(lastFace);
             if (!player.canSkipTicks()) {
@@ -74,7 +81,12 @@ public class MultiPlace extends BlockPlaceCheck implements PacketReceiveListener
         if (!player.canSkipTicks()) return;
 
         if (player.isTickingReliablyFor(3)) {
-            for (FlagData data : flags) {
+            List<FlagData> snapshot;
+            synchronized (flags) {
+                snapshot = new ArrayList<>(flags);
+                flags.clear();
+            }
+            for (FlagData data : snapshot) {
                 flag(V.write(verbose()).uint(data.face()).uint(data.lastFace())
                         .cursor(data.cursor().x, data.cursor().y, data.cursor().z)
                         .cursor(data.lastCursor().x, data.lastCursor().y, data.lastCursor().z)
@@ -83,7 +95,9 @@ public class MultiPlace extends BlockPlaceCheck implements PacketReceiveListener
             }
         }
 
-        flags.clear();
+        synchronized (flags) {
+            flags.clear();
+        }
     }
 
     private record FlagData(

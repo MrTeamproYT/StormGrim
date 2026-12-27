@@ -11,6 +11,8 @@ import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 @CheckData(name = "BadPacketsZ", stableKey = "grim.badpackets.duplicate_player_input", description = "Sent duplicate player input packets in the same client tick", experimental = true)
 public class BadPacketsZ extends Check implements PreViaPacketReceiveListener {
     private boolean sent;
+    private int repeatCount;
+    private long lastSentAt;
 
     public BadPacketsZ(GrimPlayer player) {
         super(player);
@@ -25,14 +27,18 @@ public class BadPacketsZ extends Check implements PreViaPacketReceiveListener {
     public void onPreViaPacketReceive(PacketReceiveEvent event) {
         if (event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END) {
             sent = false;
+            return;
         }
 
         if (event.getPacketType() == PacketType.Play.Client.PLAYER_INPUT) {
-            if (sent) {
-                flag();
+            long now = System.currentTimeMillis();
+            if (sent && now - lastSentAt <= 100L) {
+                if (++repeatCount >= 3) flag();
+            } else {
+                repeatCount = 0;
             }
-
             sent = true;
+            lastSentAt = now;
         }
     }
 }

@@ -11,10 +11,13 @@ import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.DiggingAction;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
+import com.github.retrooper.packetevents.protocol.player.InteractionHand;
 import com.github.retrooper.packetevents.protocol.world.BlockFace;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientHeldItemChange;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerBlockPlacement;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerDigging;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUseItem;
+import org.jetbrains.annotations.NotNull;
 
 @CheckData(name = "NoSlowPacket", stableKey = "grim.badpackets.noslow_packet", setback = 0, decay = 0.2, experimental = true, description = "Suspicious use-item release/restart pattern while moving")
 public class NoSlowPacket extends Check implements PacketReceiveListener {
@@ -36,6 +39,9 @@ public class NoSlowPacket extends Check implements PacketReceiveListener {
     private long lastOffhandSwap = -1L;
     private int offhandSwapBuffer;
     private double offhandSwapScore;
+    private int grimSwapBuffer;
+    private long lastGrimSwapAt = -1L;
+    private long lastMainHandUseAt = -1L;
 
     private long lastUseTick = -1L;
     private long releaseTick = -1L;
@@ -48,6 +54,15 @@ public class NoSlowPacket extends Check implements PacketReceiveListener {
 
     public NoSlowPacket(GrimPlayer player) {
         super(player);
+    }
+
+    @Override
+    public @NotNull String getDisplayName() {
+        return "NoSlow";
+    }
+
+    private boolean flagPacket(String detail) {
+        return flagAndAlert("packet " + detail);
     }
 
     @Override
@@ -89,7 +104,7 @@ public class NoSlowPacket extends Check implements PacketReceiveListener {
                 switchedUseBuffer++;
                 switchedUseScore += (player.isSprinting ? 1.0 : 0.75);
                 if (switchedUseBuffer >= cycleNeed && switchedUseScore >= cycleNeed && player.isSprinting) {
-                    flagAndAlert("slot-switch-use cycles=" + switchedUseBuffer + " tickDelay=" + (tickCounter - lastUseTick) + " ping=" + ping);
+                    flagPacket("slot-switch-use cycles=" + switchedUseBuffer + " tickDelay=" + (tickCounter - lastUseTick) + " ping=" + ping);
                     switchedUseBuffer = cycleNeed - 2;
                     switchedUseScore = cycleNeed - 2;
                 }
@@ -111,7 +126,7 @@ public class NoSlowPacket extends Check implements PacketReceiveListener {
                     switchCycleBuffer++;
                     switchBuffer += (player.isSprinting ? 1.0 : 0.75);
                     if (switchCycleBuffer >= cycleNeed && switchBuffer >= cycleNeed && player.isSprinting) {
-                        flagAndAlert("switch cycles=" + switchCycleBuffer + " delay=" + since + "ms ping=" + ping + " sprint=true");
+                        flagPacket("switch cycles=" + switchCycleBuffer + " delay=" + since + "ms ping=" + ping + " sprint=true");
                         switchBuffer = cycleNeed - 2;
                         switchCycleBuffer = cycleNeed - 2;
                     }
@@ -142,18 +157,33 @@ public class NoSlowPacket extends Check implements PacketReceiveListener {
                 int cycleNeed = requiredCycles(ping);
                 long since = lastOffhandSwap < 0L ? Long.MAX_VALUE : (now - lastOffhandSwap);
                 lastOffhandSwap = now;
+                // Legit: the player was already eating in the main hand and moved it to the offhand.
+                // The Grim Swap bypass cancels the main-hand START, so no such use exists before F.
+                boolean legitMainHandUse = lastMainHandUseAt > 0L && now - lastMainHandUseAt <= 600L;
+                lastMainHandUseAt = -1L;
+                lastGrimSwapAt = legitMainHandUse ? -1L : now;
 
                 if (sprinting && moving && since <= 300L && player.packetStateData.isSlowedByUsingItem()) {
                     offhandSwapBuffer++;
                     offhandSwapScore += 1.0;
                     if (offhandSwapBuffer >= cycleNeed && offhandSwapScore >= cycleNeed) {
-                        flagAndAlert("offhand-swap cycles=" + offhandSwapBuffer + " delay=" + since + "ms ping=" + ping + " slowed=true");
+                        flagPacket("offhand-swap cycles=" + offhandSwapBuffer + " delay=" + since + "ms ping=" + ping + " slowed=true");
                         offhandSwapBuffer = cycleNeed - 2;
                         offhandSwapScore = cycleNeed - 2;
                     }
                 } else {
                     offhandSwapBuffer = Math.max(0, offhandSwapBuffer - 1);
                     offhandSwapScore = Math.max(0, offhandSwapScore - 0.35);
+                }
+
+                if (player.packetStateData.isSlowedByUsingItem() && since <= 300L) {
+                    grimSwapBuffer++;
+                    if (grimSwapBuffer >= 3 && flagPacket("grim-swap cycles=" + grimSwapBuffer
+                            + " delay=" + since + "ms slowed=true moving=" + moving)) {
+                        grimSwapBuffer = 1;
+                    }
+                } else {
+                    grimSwapBuffer = Math.max(0, grimSwapBuffer - 1);
                 }
                 return;
             }
@@ -175,6 +205,26 @@ public class NoSlowPacket extends Check implements PacketReceiveListener {
         if (!useItem && !blockPlaceUse) return;
 
         long now = System.currentTimeMillis();
+
+        // Grim Swap: the client swaps food into the offhand, waits for the server's slot-45
+        // confirmation (1+ RTT), then starts eating from the offhand WITHOUT applying the vanilla
+        // slowdown. Don't flag here — mark the suspicion and let NoSlow's post-prediction confirm
+        // that speed was not dropped.
+        if (useItem) {
+            WrapperPlayClientUseItem use = new WrapperPlayClientUseItem(event);
+            if (use.getHand() == InteractionHand.MAIN_HAND) lastMainHandUseAt = System.currentTimeMillis();
+            if (use.getHand() == InteractionHand.OFF_HAND && lastGrimSwapAt > 0L
+                    && now - lastGrimSwapAt <= 2000L) {
+                double speedSq = player.actualMovement == null ? 0.0D
+                        : player.actualMovement.getX() * player.actualMovement.getX()
+                        + player.actualMovement.getZ() * player.actualMovement.getZ();
+                if (speedSq > 0.04D) {
+                    player.checkManager.getNoSlow().markGrimSwapSuspicion(now);
+                }
+                lastGrimSwapAt = -1L;
+            }
+        }
+
         long useTick = tickCounter;
         long sinceRelease = lastReleaseUseItem >= 0L ? now - lastReleaseUseItem : -1L;
         long previousUseTick = lastUseTick;
@@ -188,7 +238,7 @@ public class NoSlowPacket extends Check implements PacketReceiveListener {
                 zeroDelayBuffer++;
                 zeroDelayScore += sprinting ? 1.0 : 0.5;
                 if (zeroDelayBuffer >= cycleNeed && zeroDelayScore >= cycleNeed && sprinting) {
-                    flagAndAlert("release-use cycles=" + zeroDelayBuffer + " tickDelay=" + (useTick - releaseTick) + " ping=" + ping);
+                    flagPacket("release-use cycles=" + zeroDelayBuffer + " tickDelay=" + (useTick - releaseTick) + " ping=" + ping);
                     zeroDelayBuffer = cycleNeed - 2;
                     zeroDelayScore = cycleNeed - 2;
                 }
@@ -241,7 +291,7 @@ public class NoSlowPacket extends Check implements PacketReceiveListener {
                 buffer += 0.5;
             }
             if (cycleBuffer >= cycleNeed && buffer >= cycleNeed && movingSamples >= cycleNeed && sprinting) {
-                flagAndAlert("cycles=" + cycleBuffer + " delay=" + sinceRelease + "ms ping=" + ping + " sprint=true");
+                flagPacket("cycles=" + cycleBuffer + " delay=" + sinceRelease + "ms ping=" + ping + " sprint=true");
                 buffer = cycleNeed - 2;
                 cycleBuffer = cycleNeed - 2;
                 movingSamples = cycleNeed - 2;
@@ -264,6 +314,7 @@ public class NoSlowPacket extends Check implements PacketReceiveListener {
         switchBuffer = Math.max(0, switchBuffer - 0.25);
         offhandSwapBuffer = Math.max(0, offhandSwapBuffer - 1);
         offhandSwapScore = Math.max(0, offhandSwapScore - 0.25);
+        grimSwapBuffer = Math.max(0, grimSwapBuffer - 1);
     }
 
     private static final boolean SERVER_HAS_OFFHAND = PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_9);

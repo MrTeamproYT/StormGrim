@@ -191,7 +191,12 @@ public class MessageUtil {
                 .replace("§n", "<underlined>")
                 .replace("§o", "<italic>");
 
-        return MiniMessage.miniMessage().deserialize(string, resolvers).compact();
+        try {
+            return MiniMessage.miniMessage().deserialize(string, resolvers).compact();
+        } catch (Throwable ignored) {
+            return io.github.retrooper.packetevents.adventure.serializer.legacy.LegacyComponentSerializer.legacyAmpersand()
+                    .deserialize(string.replace('\u00A7', '&'));
+        }
     }
 
     @Contract("null -> !null; !null -> !null")

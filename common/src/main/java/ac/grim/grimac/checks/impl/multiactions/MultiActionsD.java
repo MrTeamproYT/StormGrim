@@ -25,7 +25,7 @@ public class MultiActionsD extends InventoryCheck {
         if (!isRealClose(close.getWindowId())) return;
         if (isSyntheticClose()) return;
         if (player.serverOpenedInventoryThisTick) return;
-        if (closeTransaction != NONE) return;
+        if (activeCloseTransaction() != NONE) return;
         // PacketPlayerWindow resets hasInventoryOpen/window IDs before checks see
         // CLOSE_WINDOW, so check the recent inventory interaction as well. Otherwise
         // closing your own inventory while moving can never be detected.
@@ -46,6 +46,8 @@ public class MultiActionsD extends InventoryCheck {
                 || player.uncertaintyHandler.isSteppingOnHoney
                 || player.uncertaintyHandler.isSteppingOnIce) return;
         if (isPushUncertain()) return;
+        if (now - player.lastBlockPlaceUseItem < 150L) return;
+        if (player.getTransactionPing() > 250L) return;
         if (System.currentTimeMillis() - player.joinTime < 5000) return;
 
         boolean sprinting = MultiActionsC.isVerboseSprinting(player);

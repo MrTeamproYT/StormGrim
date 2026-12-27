@@ -67,6 +67,7 @@ public class InventoryY extends InventoryCheck implements PostPredictionListener
         if (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion() || player.predictedVelocity.isTrident()) return;
         if (player.firstBreadKB != null || player.firstBreadExplosion != null) return;
         if (player.packetStateData.isSlowedByUsingItem()) return;
+        if (player.getTransactionPing() > 250L) return;
         if (now - player.lastBlockPlaceUseItem < 80L && !player.recentInventoryClick(150L)) return;
                 if (now - player.joinTime < 5000L) return;
         if (!player.onGround || !player.lastOnGround) return;

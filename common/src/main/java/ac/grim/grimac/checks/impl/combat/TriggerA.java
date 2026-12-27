@@ -80,13 +80,14 @@ public class TriggerA extends Check implements PacketReceiveListener {
                 if (intervals[i] > max) max = intervals[i];
             }
             long spread = max - min;
+            long allowedSpread = maxSpread + Math.min(60L, player.getTransactionPing() / 4L);
 
             if (debug) {
                 ac.grim.grimac.utils.anticheat.LogUtil.info("[TriggerA] " + player.user.getName()
                         + " spread=" + spread + " min=" + min + " max=" + max);
             }
 
-            if (spread < maxSpread) {
+            if (spread < allowedSpread) {
                 boolean evidence = TriggerH.hasEvidence(player);
                 if (++buffer > (evidence ? 8 : 18)) flagAndAlert("spread=" + spread + "ms");
             } else {

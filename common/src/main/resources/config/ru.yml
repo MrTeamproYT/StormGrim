@@ -312,7 +312,7 @@ enabled-experimental-checks:
 #  - "InventoryW"
 #  - "InventoryX"
 #  - "InvalidInteract"
-#  - "NoSlowPacket"
+  - "NoSlowPacket"
 #  - "PacketCriticals"
 #  - "SwapIllegal"
 #  - "ElytraK"
@@ -362,3 +362,32 @@ update-permission-ticks: -1
 
 config-flavor: V2
 config-version: 14
+
+# Detections menu (/grim menu) — fully localizable and configurable.
+menu:
+  title: "&cStormGrim &8| &7Detections"
+  profile-title: "&cStormGrim &8| &7%player%"
+  detections-header: "&7Detections:"
+  detection-line: "&7%check%&8(&c x%count%&8)"
+  empty-line: "&7No detections"
+  hint-line: "&8▸ &7Click to inspect"
+  simulation-key: "Simulation"
+  simulation-weight: 0.25
+  max-checks: 8
+  close-name: "&cClose"
+  prev-name: "&7Previous"
+  next-name: "&7Next"
+# Effect punishment: animated sculk drag before ban/kick (/grim effectpunish).
+effect-punish:
+  enabled: true
+  mode: "Animate BAN"
+  default-animation: "sculk"
+  kill-command: "kill %player%"
+  death-message: true
+  ban-command: "ban %player% %time% %reason%"
+  tempban-command: "tempban %player% %time% %reason%"
+  kick-command: "kick %player% %reason%"
+# Только диагностика: не подавляет флаги, нарушения и наказания.
+lag-wave-guard:
+  enabled: true
+  players-per-500ms: 6

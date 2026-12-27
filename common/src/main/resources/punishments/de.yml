@@ -1,10 +1,10 @@
-# %check_name% - Name der PrР вЂњРЎВfung
+# %check_name% - Name der PrР вЂњРЎВfung
 # %description% - description of the check
 # %vl% - VerstР вЂњР’В¶Р вЂњРЎСџe
 # %verbose% - zusР вЂњР’В¤tzliche Informationen
 # %player% - Spielername
 # [alert] - spezieller Befehl zur Alarmierung
-# [webhook] - spezieller Befehl fР вЂњРЎВr die Alarmierung an den Discord-Webhook
+# [webhook] - spezieller Befehl fР вЂњРЎВr die Alarmierung an den Discord-Webhook
 # [proxy] - spezieller Befehl zur Alarmierung anderer Server, die mit Ihrem Proxy verbunden sind (BungeeCord/Velocity)
 Punishments:
   ProtocolBan:
